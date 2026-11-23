@@ -22,9 +22,15 @@ export const GAS_READY = !GAS_URL.includes('GANTI_DENGAN');
 // - Region baru: tambahkan mis. '1234-jabar': { role: 'surveyor', region: 'JABAR' }.
 // Catatan: PIN dicek di sisi browser — ini pembatas akses menu, bukan pengamanan data.
 export const PINS = {
-  '1234-jatakalbar': { role: 'surveyor', region: 'JATAKALBAR' },
-  '9999-jatakalbar': { role: 'admin', region: 'JATAKALBAR' },
   'admin-shp': { role: 'admin', region: '' },
+  'user-jatakalbar': { role: 'surveyor', region: 'JATAKALBAR' },
+  'admin-jatakalbar': { role: 'admin', region: 'JATAKALBAR' },
+  'user-jabobeka': { role: 'surveyor', region: 'JABOBEKA' },
+  'admin-jabobeka': { role: 'admin', region: 'JABOBEKA' },
+  'user-jabar1': { role: 'surveyor', region: 'JABAR1' },
+  'admin-jabar1': { role: 'admin', region: 'JABAR1' },
+  'user-jabar2': { role: 'surveyor', region: 'JABAR2' },
+  'admin-jabar2': { role: 'admin', region: 'JABAR2' },
 };
 
 // Halaman yang boleh dibuka tiap role (urutan di sini tidak berpengaruh; urutan menu mengikuti sidebar).
