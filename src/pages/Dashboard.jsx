@@ -38,11 +38,13 @@ export default function Dashboard({ customers, results }) {
     const stats = PRODUCTS.map((p) => {
       const its = latest.map((r) => r.items?.[p.key]).filter(Boolean);
       const qtys = its.map((it) => Number(it.qty) || 0);
+      const packs = its.map((it) => Number(it.pack) || 0);
       const prices = its.map((it) => Number(it.harga)).filter((v) => v > 0);
       return {
         ...p,
-        outlets: qtys.filter((q) => q > 0).length,
+        outlets: its.filter((_, i) => qtys[i] > 0 || packs[i] > 0).length,
         qty: qtys.reduce((a, b) => a + b, 0),
+        pack: packs.reduce((a, b) => a + b, 0),
         avg: prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : null,
         min: prices.length ? Math.min(...prices) : null,
         max: prices.length ? Math.max(...prices) : null,
@@ -93,12 +95,13 @@ export default function Dashboard({ customers, results }) {
 
       <Panel icon={Tag} title="Market Share by Unit (Qty) & Harga per Unit — hasil terbaru per toko">
         <div className="overflow-x-auto -mx-5 px-5">
-          <table className="w-full text-sm min-w-[720px]">
+          <table className="w-full text-sm min-w-[820px]">
             <thead>
               <tr className="text-[10px] font-extrabold tracking-widest text-slate-400 uppercase text-left border-b">
                 <th className="py-2 pr-3">Produk</th>
-                <th className="py-2 px-3 text-right">Total Qty</th>
-                <th className="py-2 px-3">Market Share (Qty)</th>
+                <th className="py-2 px-3 text-right">Qty Ball/Ctn</th>
+                <th className="py-2 px-3">Market Share (Ball/Ctn)</th>
+                <th className="py-2 px-3 text-right">Qty Pack/Rtg</th>
                 <th className="py-2 px-3 text-right">Outlet</th>
                 <th className="py-2 px-3 text-right">Harga Rata-rata</th>
                 <th className="py-2 pl-3 text-right">Min – Max</th>
@@ -109,7 +112,7 @@ export default function Dashboard({ customers, results }) {
                 <tr className="bg-slate-50">
                   <td className="py-2 pr-3 pl-2 text-[11px] font-black tracking-widest text-slate-500 uppercase">{cat}</td>
                   <td className="py-2 px-3 text-right text-xs font-bold text-slate-500 tabular-nums">{total.toLocaleString('id-ID')}</td>
-                  <td colSpan={4} className="py-2 px-3 text-[11px] text-slate-400">share dihitung dari total Qty kategori {cat}</td>
+                  <td colSpan={5} className="py-2 px-3 text-[11px] text-slate-400">share dihitung dari total Qty Ball/Ctn kategori {cat}</td>
                 </tr>
                 {list.map((s, i) => (
                   <tr key={s.key}>
@@ -126,6 +129,7 @@ export default function Dashboard({ customers, results }) {
                         <span className="text-xs font-bold text-slate-700 tabular-nums w-12">{s.share.toFixed(1)}%</span>
                       </div>
                     </td>
+                    <td className="py-2 px-3 text-right text-slate-700 tabular-nums">{s.pack.toLocaleString('id-ID')}</td>
                     <td className="py-2 px-3 text-right text-slate-600 tabular-nums">{s.outlets}</td>
                     <td className="py-2 px-3 text-right font-semibold text-slate-900 tabular-nums">{formatRupiah(s.avg)}</td>
                     <td className="py-2 pl-3 text-right text-xs text-slate-500 tabular-nums whitespace-nowrap">

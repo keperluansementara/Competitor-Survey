@@ -309,7 +309,7 @@ export function ResultDetailModal({ row, onClose }) {
           </div>
           <div className="space-y-3">
             <div>
-              <div className="text-[11px] font-extrabold tracking-widest text-slate-400 uppercase mb-1">Qty / Harga per Unit ({filled.length}/{PRODUCTS.length})</div>
+              <div className="text-[11px] font-extrabold tracking-widest text-slate-400 uppercase mb-1">Qty Ball/Ctn / Qty Pack/Rtg / Harga ({filled.length}/{PRODUCTS.length})</div>
               <div className="rounded-xl border divide-y text-sm">
                 {PRODUCTS.map((p) => {
                   const it = row.items?.[p.key];

@@ -26,7 +26,7 @@ const validPayload = () => ({
   jarakMeter: 30,
   akurasiGps: 8,
   statusLokasi: 'VALID',
-  items: { 'TICTAC PERBALL': { qty: 10, harga: 100000 }, 'OLALA PERKARTON': { qty: 0, harga: 55000 } },
+  items: { 'TICTAC PERBALL': { qty: 10, pack: 5, harga: 100000 }, 'OLALA PERKARTON': { qty: 0, pack: '', harga: 55000 } },
   foto: 'data:image/jpeg;base64,AAAA',
   ttd: 'data:image/png;base64,AAAA',
 });
@@ -42,13 +42,18 @@ describe('kontrak frontend ↔ Code.gs', () => {
 });
 
 describe('formatItem_ / parseItem_', () => {
-  it('menulis "qty/harga" sebagai teks dan membacanya kembali', () => {
-    expect(gas.formatItem_({ qty: 10, harga: 100000 })).toBe("'10/100.000");
-    expect(gas.formatItem_({ qty: 5, harga: '' })).toBe("'5/-");
-    expect(gas.formatItem_({ qty: '', harga: '' })).toBe('');
-    expect({ ...gas.parseItem_('10/100.000') }).toEqual({ qty: 10, harga: 100000 });
-    expect({ ...gas.parseItem_('5/-') }).toEqual({ qty: 5, harga: '' });
-    expect({ ...gas.parseItem_(42000) }).toEqual({ qty: '', harga: 42000 }); // data lama (harga saja)
+  it('menulis "qtyBallCtn/qtyPackRtg/harga" sebagai teks dan membacanya kembali', () => {
+    expect(gas.formatItem_({ qty: 10, pack: 5, harga: 100000 })).toBe("'10/5/100.000");
+    expect(gas.formatItem_({ qty: 10, harga: 100000 })).toBe("'10/0/100.000"); // payload Outbox lama tanpa pack
+    expect(gas.formatItem_({ qty: '', pack: 3, harga: '' })).toBe("'0/3/-");
+    expect(gas.formatItem_({ qty: '', pack: '', harga: '' })).toBe('');
+    expect({ ...gas.parseItem_('10/5/100.000') }).toEqual({ qty: 10, pack: 5, harga: 100000 });
+    expect({ ...gas.parseItem_('0/3/-') }).toEqual({ qty: 0, pack: 3, harga: '' });
+  });
+  it('tetap membaca format lama', () => {
+    expect({ ...gas.parseItem_('10/100.000') }).toEqual({ qty: 10, pack: '', harga: 100000 });
+    expect({ ...gas.parseItem_('5/-') }).toEqual({ qty: 5, pack: '', harga: '' });
+    expect({ ...gas.parseItem_(42000) }).toEqual({ qty: '', pack: '', harga: 42000 }); // harga saja
   });
 });
 
@@ -71,6 +76,7 @@ describe('validateSubmission_', () => {
     expect(gas.validateSubmission_({ ...validPayload(), latAktual: 'abc' })).toMatch(/Koordinat/);
     expect(gas.validateSubmission_({ ...validPayload(), foto: '' })).toMatch(/Foto/);
     expect(gas.validateSubmission_({ ...validPayload(), items: { 'TICTAC PERBALL': { qty: -1, harga: 1 } } })).toMatch(/tidak valid/);
+    expect(gas.validateSubmission_({ ...validPayload(), items: { 'TICTAC PERBALL': { qty: 1, pack: 'x', harga: 1 } } })).toMatch(/tidak valid/);
   });
 });
 
@@ -97,8 +103,8 @@ describe('buildRow_', () => {
     const col = (name) => row[gas.HEADERS.indexOf(name)];
     expect(row).toHaveLength(42);
     expect(col('ID Pelanngan')).toBe("'0008-08-000008961");
-    expect(col('TICTAC PERBALL')).toBe("'10/100.000");
-    expect(col('OLALA PERKARTON')).toBe("'0/55.000");
+    expect(col('TICTAC PERBALL')).toBe("'10/5/100.000");
+    expect(col('OLALA PERKARTON')).toBe("'0/0/55.000");
     expect(col('SUKRO PERBALL')).toBe('');
     expect(col('Lat Akhir (Aktual)')).toBe(-6.1741);
     expect(col('Foto Bukti')).toBe('FOTO_URL');

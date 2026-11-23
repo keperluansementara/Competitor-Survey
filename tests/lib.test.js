@@ -86,14 +86,17 @@ describe('haversine', () => {
 });
 
 describe('format Qty/Harga', () => {
-  it('format sama dengan sel sheet: qty/harga', () => {
-    expect(formatItem({ qty: 10, harga: 100000 })).toBe('10/100.000');
-    expect(formatItem({ qty: 5, harga: '' })).toBe('5/-');
-    expect(formatItem({ qty: '', harga: '' })).toBe('-');
+  it('format sama dengan sel sheet: qtyBallCtn/qtyPackRtg/harga', () => {
+    expect(formatItem({ qty: 10, pack: 5, harga: 100000 })).toBe('10/5/100.000');
+    expect(formatItem({ qty: 10, harga: 100000 })).toBe('10/0/100.000'); // data lama tanpa pack
+    expect(formatItem({ qty: '', pack: 3, harga: 98000 })).toBe('0/3/98.000');
+    expect(formatItem({ qty: 5, pack: '', harga: '' })).toBe('5/0/-');
+    expect(formatItem({ qty: '', pack: '', harga: '' })).toBe('-');
   });
-  it('itemFilled mengenali qty 0 sebagai terisi', () => {
+  it('itemFilled mengenali qty 0 / pack saja sebagai terisi', () => {
     expect(itemFilled({ qty: 0, harga: '' })).toBe(true);
-    expect(itemFilled({ qty: '', harga: '' })).toBe(false);
+    expect(itemFilled({ qty: '', pack: 2, harga: '' })).toBe(true);
+    expect(itemFilled({ qty: '', pack: '', harga: '' })).toBe(false);
     expect(itemFilled(undefined)).toBe(false);
   });
 });

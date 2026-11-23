@@ -48,10 +48,17 @@ const pad = (n) => String(n).padStart(2, '0');
 export const formatDateTime = (d = new Date()) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 export const formatRupiah = (v) => (v || v === 0 ? 'Rp ' + Number(v).toLocaleString('id-ID') : '-');
-/** Item produk {qty, harga} → apakah terisi, dan format "10/100.000" seperti di sheet. */
-export const itemFilled = (it) => !!it && ((it.qty !== '' && it.qty != null) || (it.harga !== '' && it.harga != null));
+const hasVal = (v) => v !== '' && v != null;
+
+/**
+ * Item produk {qty (Ball/Ctn), pack (Pack/Rtg), harga (per Ball/Ctn)} → apakah terisi,
+ * dan format "10/5/100.000" (Qty Ball/Ctn / Qty Pack/Rtg / Harga) seperti di sheet.
+ */
+export const itemFilled = (it) => !!it && (hasVal(it.qty) || hasVal(it.pack) || hasVal(it.harga));
 export const formatItem = (it) =>
-  itemFilled(it) ? `${it.qty === '' || it.qty == null ? 0 : it.qty}/${it.harga ? Number(it.harga).toLocaleString('id-ID') : '-'}` : '-';
+  itemFilled(it)
+    ? `${hasVal(it.qty) ? it.qty : 0}/${hasVal(it.pack) ? it.pack : 0}/${it.harga ? Number(it.harga).toLocaleString('id-ID') : '-'}`
+    : '-';
 export const formatDistance = (m) => (m == null || m === '' ? '-' : m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} meter`);
 export const uuid = () =>
   (crypto.randomUUID && crypto.randomUUID()) || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -244,8 +251,9 @@ export const exportResultsCsv = (rows) => {
     'Alasan Lokasi': r.alasanLokasi,
     ...Object.fromEntries(
       PRODUCTS.flatMap((p) => [
-        [`${p.key} (Qty)`, r.items?.[p.key]?.qty ?? ''],
-        [`${p.key} (Harga/Unit)`, r.items?.[p.key]?.harga ?? ''],
+        [`${p.key} (Qty Ball/Ctn)`, r.items?.[p.key]?.qty ?? ''],
+        [`${p.key} (Qty Pack/Rtg)`, r.items?.[p.key]?.pack ?? ''],
+        [`${p.key} (Harga/Ball/Ctn)`, r.items?.[p.key]?.harga ?? ''],
       ])
     ),
     'Promosi Kompetitor': r.promosi,

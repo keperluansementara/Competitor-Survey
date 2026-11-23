@@ -60,7 +60,7 @@ var HEADERS = [
   'Long Akhir (Aktual)',   // P
   'Jarak Validasi'         // Q
 ]
-  .concat(PRODUCTS)        // R s/d AG (16 kolom harga produk)
+  .concat(PRODUCTS)        // R s/d AG (16 kolom produk, isi "QtyBall/Ctn/QtyPack/Rtg/Harga")
   .concat([
     'Status Lokasi',                 // AH
     'Alasan Lokasi',                 // AI
@@ -176,7 +176,9 @@ function validateSubmission_(data) {
   var items = data.items || {};
   for (var k in items) {
     var it = items[k] || {};
-    if (!isBlankOrNonNegative_(it.qty) || !isBlankOrNonNegative_(it.harga)) return 'Qty/Harga tidak valid untuk ' + k;
+    if (!isBlankOrNonNegative_(it.qty) || !isBlankOrNonNegative_(it.pack) || !isBlankOrNonNegative_(it.harga)) {
+      return 'Qty/Harga tidak valid untuk ' + k;
+    }
   }
   return '';
 }
@@ -361,26 +363,28 @@ function withLock_(fn) {
   }
 }
 
-// Sel produk: "Qty/Harga per unit" → mis. {qty:10, harga:100000} ditulis "10/100.000"
+// Sel produk: "Qty Ball/Ctn / Qty Pack/Rtg / Harga per Ball/Ctn"
+// mis. {qty:10, pack:5, harga:100000} ditulis "10/5/100.000".
 // Diawali apostrof agar Sheets tidak mengubahnya menjadi tanggal.
 function formatItem_(it) {
   if (!it) return '';
-  var hasQty = it.qty !== '' && it.qty !== null && it.qty !== undefined;
-  var hasHarga = it.harga !== '' && it.harga !== null && it.harga !== undefined;
-  if (!hasQty && !hasHarga) return '';
-  var harga = hasHarga ? String(Math.round(Number(it.harga))).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '-';
-  return "'" + (hasQty ? Number(it.qty) : 0) + '/' + harga;
+  var has = function (v) { return v !== '' && v !== null && v !== undefined; };
+  if (!has(it.qty) && !has(it.pack) && !has(it.harga)) return '';
+  var harga = has(it.harga) ? String(Math.round(Number(it.harga))).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '-';
+  return "'" + (has(it.qty) ? Number(it.qty) : 0) + '/' + (has(it.pack) ? Number(it.pack) : 0) + '/' + harga;
 }
 
 function parseItem_(v) {
-  if (v === '' || v === null || v === undefined) return { qty: '', harga: '' };
-  if (typeof v === 'number') return { qty: '', harga: v }; // data lama: hanya harga
+  if (v === '' || v === null || v === undefined) return { qty: '', pack: '', harga: '' };
+  if (typeof v === 'number') return { qty: '', pack: '', harga: v }; // data lama: hanya harga
   var parts = String(v).split('/');
   var num = function (s) {
     var d = String(s || '').replace(/[^\d]/g, '');
     return d === '' ? '' : Number(d);
   };
-  return { qty: num(parts[0]), harga: parts.length > 1 ? num(parts[1]) : '' };
+  if (parts.length >= 3) return { qty: num(parts[0]), pack: num(parts[1]), harga: num(parts[2]) };
+  // data lama "qty/harga" (sebelum ada Qty Pack/Rtg)
+  return { qty: num(parts[0]), pack: '', harga: parts.length > 1 ? num(parts[1]) : '' };
 }
 
 // Normalisasi nama produk (huruf besar + spasi tunggal) agar tahan beda spasi/kapital

@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Camera, CheckCircle2, ChevronLeft, Crosshair, Navigation, Send } from 'lucide-react';
 import { MAX_DISTANCE_M, PRODUCT_CATEGORIES, PRODUCTS } from '../config';
-import { formatDateTime, getCurrentPosition, gmapsRoute, haversine, postToGas, surveyorsForDepo, uuid, watermarkImage } from '../lib';
+import { formatDateTime, getCurrentPosition, gmapsRoute, haversine, itemFilled, postToGas, surveyorsForDepo, uuid, watermarkImage } from '../lib';
 import { MiniMap, SignaturePad } from '../components/ui';
 
+// Kolom input produk: Qty Ball/Ctn | Qty Pack/Rtg | Harga per Ball/Ctn (header & baris memakai grid yang sama)
+const ITEM_GRID = 'grid grid-cols-[1fr_1fr_1.6fr] gap-2 sm:w-[22rem]';
+
 const makeInitialForm = () => ({
-  items: Object.fromEntries(PRODUCTS.map((p) => [p.key, { qty: '', harga: '' }])),
+  items: Object.fromEntries(PRODUCTS.map((p) => [p.key, { qty: '', pack: '', harga: '' }])),
   promosi: '',
   catatan: '',
   alasanLokasi: '',
@@ -76,8 +79,9 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
     setFormData((f) => ({ ...f, items: { ...f.items, [key]: { ...f.items[key], [field]: digits } } }));
   };
 
-  const filledCount = PRODUCTS.filter((p) => formData.items[p.key].qty || formData.items[p.key].harga).length;
-  const priceWithoutQty = PRODUCTS.filter((p) => formData.items[p.key].harga && !formData.items[p.key].qty);
+  const filledCount = PRODUCTS.filter((p) => itemFilled(formData.items[p.key])).length;
+  const missingQty = (it) => it.harga && !it.qty && !it.pack;
+  const priceWithoutQty = PRODUCTS.filter((p) => missingQty(formData.items[p.key]));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -88,7 +92,7 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
     if (filledCount === 0 && !formData.catatan.trim())
       return alert('Isi minimal 1 produk (Qty/Harga), atau tulis catatan jika toko tidak menjual produk apa pun.');
     if (priceWithoutQty.length)
-      return alert(`Qty belum diisi untuk: ${priceWithoutQty.map((p) => p.label).join(', ')}. Isi Qty (boleh 0).`);
+      return alert(`Qty belum diisi untuk: ${priceWithoutQty.map((p) => p.label).join(', ')}. Isi Qty Ball/Ctn atau Pack/Rtg (boleh 0).`);
     if (!foto) return alert('Foto bukti wajib diambil.');
     if (!ttd) return alert('Tanda tangan wajib diisi.');
 
@@ -115,8 +119,9 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
       alasanLokasi: formData.alasanLokasi.trim(),
       items: Object.fromEntries(
         PRODUCTS.map((p) => {
-          const { qty, harga } = formData.items[p.key];
-          return [p.key, { qty: qty === '' ? '' : Number(qty), harga: harga === '' ? '' : Number(harga) }];
+          const toNumOrBlank = (v) => (v === '' ? '' : Number(v));
+          const { qty, pack, harga } = formData.items[p.key];
+          return [p.key, { qty: toNumOrBlank(qty), pack: toNumOrBlank(pack), harga: toNumOrBlank(harga) }];
         })
       ),
       promosi: formData.promosi.trim(),
@@ -215,36 +220,43 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
         <div>
           <div className="text-sm font-bold">Pengambilan & Harga Produk Kompetitor</div>
           <div className="text-xs text-slate-500">
-            Isi <b>Qty</b> (total pengambilan dalam satuan Ball/Karton) dan <b>Harga per unit</b>. Kosongkan jika produk tidak dijual.
-            ({filledCount}/{PRODUCTS.length} terisi)
+            Isi <b>Qty Ball/Ctn</b> dan/atau <b>Qty Pack/Rtg</b> (pengambilan), serta <b>Harga per Ball/Ctn</b> (satuan terbesar).
+            Kosongkan jika produk tidak dijual. ({filledCount}/{PRODUCTS.length} terisi)
           </div>
         </div>
         {groups.map((g) => (
           <div key={g}>
-            <div className="flex items-center text-[11px] font-extrabold uppercase tracking-widest text-slate-400 mb-1">
-              <span className="flex-1">{g}</span>
-              <span className="w-20 text-center">Qty</span>
-              <span className="w-32 sm:w-36 text-center ml-2">Harga/Unit</span>
+            <div className="sm:flex sm:items-end sm:gap-3 mb-1 text-[11px] font-extrabold uppercase tracking-widest text-slate-400">
+              <div className="sm:flex-1">{g}</div>
+              <div className={`${ITEM_GRID} mt-1 sm:mt-0 text-center text-[10px] leading-tight tracking-wider`}>
+                <span>Qty<br />Ball/Ctn</span>
+                <span>Qty<br />Pack/Rtg</span>
+                <span>Harga<br />per Ball/Ctn</span>
+              </div>
             </div>
             <div className="divide-y divide-slate-100">
               {PRODUCTS.filter((p) => p.cat === g).map((p) => {
                 const it = formData.items[p.key];
-                const missingQty = it.harga && !it.qty;
+                const warn = missingQty(it);
+                const qtyCls = `w-full border rounded-lg px-2 py-1.5 text-center text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                  warn ? 'border-amber-400 bg-amber-50' : 'border-slate-200'}`;
                 return (
-                  <div key={p.key} className="flex items-center gap-2 py-2">
-                    <div className="flex-1 min-w-0">
+                  <div key={p.key} className="py-2 sm:flex sm:items-center sm:gap-3">
+                    <div className="sm:flex-1 min-w-0 mb-1.5 sm:mb-0">
                       <div className="text-sm font-semibold leading-tight line-clamp-2">{p.label}</div>
-                      <div className="text-[11px] text-slate-400">per {p.unit}</div>
+                      <div className="text-[11px] text-slate-400">harga per {p.unit}</div>
                     </div>
-                    <input inputMode="numeric" value={it.qty} onChange={(e) => setItem(p.key, 'qty', e.target.value)} placeholder="0"
-                      aria-label={`Qty ${p.label}`}
-                      className={`w-20 border rounded-lg px-2 py-1.5 text-center text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                        missingQty ? 'border-amber-400 bg-amber-50' : 'border-slate-200'}`} />
-                    <div className="relative w-32 sm:w-36">
-                      <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
-                      <input inputMode="numeric" value={it.harga ? Number(it.harga).toLocaleString('id-ID') : ''}
-                        onChange={(e) => setItem(p.key, 'harga', e.target.value)} placeholder="0" aria-label={`Harga ${p.label}`}
-                        className="w-full border border-slate-200 rounded-lg pl-7 pr-2 py-1.5 text-right text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    <div className={ITEM_GRID}>
+                      <input inputMode="numeric" value={it.qty} onChange={(e) => setItem(p.key, 'qty', e.target.value)} placeholder="0"
+                        aria-label={`Qty Ball/Ctn ${p.label}`} className={qtyCls} />
+                      <input inputMode="numeric" value={it.pack} onChange={(e) => setItem(p.key, 'pack', e.target.value)} placeholder="0"
+                        aria-label={`Qty Pack/Rtg ${p.label}`} className={qtyCls} />
+                      <div className="relative">
+                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
+                        <input inputMode="numeric" value={it.harga ? Number(it.harga).toLocaleString('id-ID') : ''}
+                          onChange={(e) => setItem(p.key, 'harga', e.target.value)} placeholder="0" aria-label={`Harga per ${p.unit} ${p.label}`}
+                          className="w-full border border-slate-200 rounded-lg pl-7 pr-2 py-1.5 text-right text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                      </div>
                     </div>
                   </div>
                 );
