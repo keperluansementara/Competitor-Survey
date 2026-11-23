@@ -209,6 +209,13 @@ export const outboxAfterSync = (current, sentIds, errors = {}) =>
 /** Filter status survei: 'all' | 'belum' (belum ada status) | 'selesai' (terkirim atau di Outbox). */
 export const matchStatus = (status, filter) => filter === 'all' || (filter === 'belum' ? !status : !!status);
 
+/** Akun dari PIN yang diketik: tidak peka huruf besar/kecil, spasi di ujung diabaikan. */
+export const findAccount = (pins, input) => pins[String(input || '').trim().toLowerCase()] || null;
+
+/** Region kosong = semua region; perbandingan tidak peka huruf besar/kecil & spasi. */
+export const sameRegion = (region, value) =>
+  !region || String(value || '').trim().toUpperCase() === String(region).trim().toUpperCase();
+
 export const matchCustomer = (c, search) => {
   const s = (search || '').toLowerCase();
   return !s || [c.nama, c.id, c.alamat, c.kelurahan, c.kecamatan].some((v) => String(v || '').toLowerCase().includes(s));

@@ -81,17 +81,18 @@ function Stat({ icon: Icon, label, value, cls, labelCls }) {
 }
 
 /** Pemilih depo (Workplace) global — disimpan per perangkat. */
-export function DepoSelect({ workplaces, value, onChange }) {
+// Dropdown cakupan data (Region / Depo) di atas halaman
+export function ScopeSelect({ id, icon: Icon = Building2, label, allLabel, options, value, onChange }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2">
-      <label htmlFor="depo-select" className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-widest text-slate-500">
-        <Building2 size={14} /> DEPO
+    <div className="flex items-center gap-2">
+      <label htmlFor={id} className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-widest text-slate-500">
+        <Icon size={14} /> {label}
       </label>
-      <select id="depo-select" value={value} onChange={(e) => onChange(e.target.value)}
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)}
         className={`text-sm font-bold rounded-xl border px-3 py-2 pr-8 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
           value ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-700'}`}>
-        <option value="">Semua Depo ({workplaces.length})</option>
-        {workplaces.map((w) => <option key={w} value={w}>{w}</option>)}
+        <option value="">{allLabel} ({options.length})</option>
+        {options.map((w) => <option key={w} value={w}>{w}</option>)}
       </select>
     </div>
   );

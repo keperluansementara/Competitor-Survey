@@ -8,8 +8,8 @@ import {
   RefreshCw, Search, UploadCloud, Wifi, WifiOff, X,
 } from 'lucide-react';
 import { APP_NAME, APP_TAGLINE, GAS_READY, LS_KEYS, ROLE_ACCESS, SESSION_VERSION } from './config';
-import { fetchResults, fetchSurveyors, loadMaster, lsGet, lsSet, outboxAfterSync, postToGas } from './lib';
-import { DepoSelect, Logo } from './components/ui';
+import { fetchResults, fetchSurveyors, loadMaster, lsGet, lsSet, outboxAfterSync, postToGas, sameRegion } from './lib';
+import { Logo, ScopeSelect } from './components/ui';
 import OutboxPanel from './components/OutboxPanel';
 import Login from './pages/Login';
 import ListValidasi from './pages/ListValidasi';
@@ -23,10 +23,10 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const About = lazy(() => import('./pages/About'));
 const Feedback = lazy(() => import('./pages/Feedback'));
 
-/** Role tersimpan hanya berlaku jika dibuat dengan konfigurasi PIN yang sama. */
-const loadRole = () => {
+/** Sesi tersimpan ({ role, region }) hanya berlaku jika dibuat dengan konfigurasi PIN yang sama. */
+const loadSession = () => {
   const s = lsGet(LS_KEYS.role, null);
-  return s && s.v === SESSION_VERSION ? s.role : null;
+  return s && s.v === SESSION_VERSION && s.role ? { role: s.role, region: s.region || '' } : null;
 };
 
 // [key, label, icon] — hak akses per role diatur di ROLE_ACCESS (src/config.js)
@@ -50,7 +50,9 @@ const SEARCH_PLACEHOLDER = {
 };
 
 export default function App() {
-  const [role, setRoleState] = useState(loadRole);
+  const [session, setSessionState] = useState(loadSession);
+  const role = session?.role;
+  const accountRegion = session?.region || ''; // '' = akun semua region
   const [page, setPage] = useState('list');
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -68,14 +70,16 @@ export default function App() {
   const [surveyor, setSurveyorState] = useState(() => lsGet(LS_KEYS.surveyor, ''));
   const [surveyors, setSurveyors] = useState(() => lsGet(LS_KEYS.surveyors, []));
   const [depo, setDepoState] = useState(() => lsGet(LS_KEYS.depo, ''));
+  const [regionPick, setRegionPickState] = useState(() => lsGet(LS_KEYS.region, ''));
   const [syncing, setSyncing] = useState(false);
   const syncingRef = useRef(false);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
 
-  const setRole = (r) => {
-    setRoleState(r);
-    lsSet(LS_KEYS.role, r ? { role: r, v: SESSION_VERSION } : null);
+  const setSession = (account) => {
+    const s = account ? { role: account.role, region: account.region || '' } : null;
+    setSessionState(s);
+    lsSet(LS_KEYS.role, s ? { ...s, v: SESSION_VERSION } : null);
     setPage('list');
     setSelected(null);
   };
@@ -86,6 +90,10 @@ export default function App() {
   const setDepo = (v) => {
     setDepoState(v);
     lsSet(LS_KEYS.depo, v);
+  };
+  const setRegionPick = (v) => {
+    setRegionPickState(v);
+    lsSet(LS_KEYS.region, v);
   };
   const showToast = useCallback((msg, type = 'info') => {
     setToast({ msg, type });
@@ -226,19 +234,31 @@ export default function App() {
     return m;
   }, [results, localDone, outbox]);
 
+  // Region: akun region terkunci ke region-nya; akun semua region (region '') boleh memilih
+  const regions = useMemo(
+    () => [...new Set(customers.map((c) => String(c.region || '').trim().toUpperCase()).filter(Boolean))].sort(),
+    [customers]
+  );
+  const activeRegion = accountRegion || (regions.includes(regionPick) ? regionPick : '');
+  const regionCustomers = useMemo(() => customers.filter((c) => sameRegion(activeRegion, c.region)), [customers, activeRegion]);
+  const regionResults = useMemo(() => results.filter((r) => sameRegion(activeRegion, r.region)), [results, activeRegion]);
+
   // Filter Depo (Workplace) berlaku untuk List, Map, Gallery, Toko Sukses & Dashboard
-  const workplaces = useMemo(() => [...new Set(customers.map((c) => c.workplace).filter(Boolean))].sort(), [customers]);
-  const activeDepo = workplaces.includes(depo) ? depo : ''; // depo tersimpan tidak ada lagi di master → semua
+  const workplaces = useMemo(
+    () => [...new Set(regionCustomers.map((c) => c.workplace).filter(Boolean))].sort(),
+    [regionCustomers]
+  );
+  const activeDepo = workplaces.includes(depo) ? depo : ''; // depo tersimpan tidak ada di region/master ini → semua
   const scopedCustomers = useMemo(
-    () => (activeDepo ? customers.filter((c) => c.workplace === activeDepo) : customers),
-    [customers, activeDepo]
+    () => (activeDepo ? regionCustomers.filter((c) => c.workplace === activeDepo) : regionCustomers),
+    [regionCustomers, activeDepo]
   );
   const scopedResults = useMemo(
-    () => (activeDepo ? results.filter((r) => r.workplace === activeDepo) : results),
-    [results, activeDepo]
+    () => (activeDepo ? regionResults.filter((r) => r.workplace === activeDepo) : regionResults),
+    [regionResults, activeDepo]
   );
 
-  if (!role) return <Login onLogin={setRole} />;
+  if (!role) return <Login onLogin={setSession} />;
 
   const allowed = ROLE_ACCESS[role] || [];
   const menu = MENU.filter(([key]) => allowed.includes(key));
@@ -259,8 +279,8 @@ export default function App() {
     content = <div className="text-center text-slate-400 py-20">Halaman ini tidak tersedia untuk akses Anda.</div>;
   } else {
     content = {
-      list: <ListValidasi key={activeDepo} customers={scopedCustomers} statusById={statusById} search={search} onSelect={setSelected} />,
-      map: <MapPage key={activeDepo} customers={scopedCustomers} statusById={statusById} search={search} onSelect={setSelected} />,
+      list: <ListValidasi key={activeRegion + activeDepo} customers={scopedCustomers} statusById={statusById} search={search} onSelect={setSelected} />,
+      map: <MapPage key={activeRegion + activeDepo} customers={scopedCustomers} statusById={statusById} search={search} onSelect={setSelected} />,
       gallery: <Gallery results={scopedResults} search={search} />,
       sukses: <TokoSukses results={scopedResults} search={search} />,
       dashboard: <Dashboard customers={scopedCustomers} results={scopedResults} />,
@@ -290,7 +310,7 @@ export default function App() {
           ))}
         </nav>
         <div className="p-3 border-t border-slate-100">
-          <button onClick={() => { if (confirm('Keluar dari aplikasi?')) setRole(null); }}
+          <button onClick={() => { if (confirm('Keluar dari aplikasi?')) setSession(null); }}
             className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-black tracking-wider text-rose-500 bg-rose-50 border border-rose-100 hover:bg-rose-100">
             <LogOut size={18} /> LOGOUT
           </button>
@@ -305,7 +325,7 @@ export default function App() {
             <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-500 flex items-center justify-center shrink-0"><Globe size={18} /></div>
             <div className="min-w-0">
               <div className="font-extrabold text-sm text-slate-900 truncate">{APP_NAME} {APP_TAGLINE}</div>
-              <div className="text-[10px] font-extrabold tracking-widest text-slate-400">{`${String(role).toUpperCase()} ACCESS`}</div>
+              <div className="text-[10px] font-extrabold tracking-widest text-slate-400">{`${String(role).toUpperCase()} ACCESS · ${accountRegion ? accountRegion.toUpperCase() : 'ALL REGION'}`}</div>
             </div>
             {showSearch && (
               <div className="hidden md:block flex-1 max-w-xl mx-auto relative">
@@ -349,7 +369,14 @@ export default function App() {
             <Banner tone="amber">Backend Apps Script belum terhubung (GAS_URL belum diisi) — data hasil survei belum bisa dimuat.</Banner>
           )}
           {!selected && DEPO_PAGES.includes(page) && allowed.includes(page) && (
-            <DepoSelect workplaces={workplaces} value={activeDepo} onChange={setDepo} />
+            <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+              {!accountRegion && (
+                <ScopeSelect id="region-select" icon={Globe} label="REGION" allLabel="Semua Region"
+                  options={regions} value={activeRegion} onChange={setRegionPick} />
+              )}
+              <ScopeSelect id="depo-select" label="DEPO" allLabel="Semua Depo"
+                options={workplaces} value={activeDepo} onChange={setDepo} />
+            </div>
           )}
           {page === 'list' && !selected && (
             <OutboxPanel outbox={outbox} online={online} syncing={syncing} onSync={syncOutbox} onRemove={removeFromOutbox} />

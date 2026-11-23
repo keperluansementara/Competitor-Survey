@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  csvSafe, driveThumb, formatDistance, formatItem, haversine, itemFilled, matchCustomer, matchStatus, outboxAfterSync,
-  surveyorsForDepo, toNum,
+  csvSafe, driveThumb, findAccount, formatDistance, formatItem, haversine, itemFilled, matchCustomer, matchStatus,
+  outboxAfterSync, sameRegion, surveyorsForDepo, toNum,
 } from '../src/lib';
 import { tilesFor } from '../src/components/ui';
 import { PINS, ROLE_ACCESS } from '../src/config';
@@ -9,12 +9,37 @@ import { PINS, ROLE_ACCESS } from '../src/config';
 describe('konfigurasi role', () => {
   const PAGES = ['list', 'map', 'gallery', 'sukses', 'dashboard', 'about', 'feedback'];
   it('setiap role di PINS punya daftar halaman di ROLE_ACCESS', () => {
-    Object.values(PINS).forEach((role) => expect(ROLE_ACCESS[role], `role "${role}"`).toBeDefined());
+    Object.values(PINS).forEach(({ role }) => expect(ROLE_ACCESS[role], `role "${role}"`).toBeDefined());
+  });
+  it('PIN ditulis huruf kecil tanpa spasi di ujung (agar bisa dicocokkan saat login)', () => {
+    Object.keys(PINS).forEach((pin) => expect(pin, `PIN "${pin}"`).toBe(pin.trim().toLowerCase()));
+  });
+  it('setiap akun punya region (string; kosong = semua region)', () => {
+    Object.entries(PINS).forEach(([pin, a]) => expect(typeof a.region, `PIN "${pin}"`).toBe('string'));
   });
   it('semua kunci halaman di ROLE_ACCESS valid (cegah salah ketik)', () => {
     Object.entries(ROLE_ACCESS).forEach(([role, pages]) =>
       pages.forEach((p) => expect(PAGES, `role "${role}" halaman "${p}"`).toContain(p))
     );
+  });
+});
+
+describe('akun per region', () => {
+  const pins = {
+    '1234-jatakalbar': { role: 'surveyor', region: 'JATAKALBAR' },
+    'admin-shp': { role: 'admin', region: '' },
+  };
+  it('findAccount tidak peka huruf besar/kecil & spasi', () => {
+    expect(findAccount(pins, ' 1234-JATAKALBAR ')).toEqual({ role: 'surveyor', region: 'JATAKALBAR' });
+    expect(findAccount(pins, 'Admin-SHP')).toEqual({ role: 'admin', region: '' });
+    expect(findAccount(pins, '1234')).toBeNull();
+    expect(findAccount(pins, '')).toBeNull();
+  });
+  it('sameRegion: region kosong = semua; perbandingan rapi', () => {
+    expect(sameRegion('JATAKALBAR', ' jatakalbar')).toBe(true);
+    expect(sameRegion('JATAKALBAR', 'JABAR')).toBe(false);
+    expect(sameRegion('JATAKALBAR', undefined)).toBe(false);
+    expect(sameRegion('', 'JABAR')).toBe(true);
   });
 });
 

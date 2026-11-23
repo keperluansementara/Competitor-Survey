@@ -15,16 +15,22 @@ export const GAS_URL =
   'https://script.google.com/macros/s/AKfycbyuNaMJuwaa_6wlhqkl-CwzAFQbRF7hofGnKNwRFUr7GjgVlG08sx6FE7ymGfxucVTcGQ/exec';
 export const GAS_READY = !GAS_URL.includes('GANTI_DENGAN');
 
-// PIN akses per role. Ganti sebelum dipakai di lapangan.
+// PIN akses → role + region. Ganti sebelum dipakai di lapangan.
+// - PIN ditulis huruf kecil (saat login tidak peka huruf besar/kecil & spasi di ujung diabaikan).
+// - `region` harus sama dengan kolom "Region" di master (huruf besar/kecil bebas); data otomatis terfilter.
+// - `region: ''` = semua region (muncul pilihan Region di aplikasi).
+// - Region baru: tambahkan mis. '1234-jabar': { role: 'surveyor', region: 'JABAR' }.
 // Catatan: PIN dicek di sisi browser — ini pembatas akses menu, bukan pengamanan data.
 export const PINS = {
-  '1234': 'surveyor',
-  '9999': 'admin',
+  '1234-jatakalbar': { role: 'surveyor', region: 'JATAKALBAR' },
+  '9999-jatakalbar': { role: 'admin', region: 'JATAKALBAR' },
+  'admin-shp': { role: 'admin', region: '' },
 };
 
 // Halaman yang boleh dibuka tiap role (urutan di sini tidak berpengaruh; urutan menu mengikuti sidebar).
 // Kunci halaman: list, map, gallery, sukses, dashboard, about, feedback
-// Menambah role baru: tambahkan PIN di PINS (mis. '5555': 'supervisor') lalu daftar halamannya di sini.
+// Menambah role baru: tambahkan PIN di PINS (mis. '5555-jatakalbar': { role: 'supervisor', region: 'JATAKALBAR' })
+// lalu daftar halamannya di sini.
 export const ROLE_ACCESS = {
   surveyor: ['list', 'map', 'sukses', 'about', 'feedback'],
   admin: ['list', 'map', 'gallery', 'sukses', 'dashboard', 'about', 'feedback'],
@@ -45,6 +51,7 @@ export const LS_KEYS = {
   done: 'cs_done_ids_v1',
   role: 'cs_role',
   depo: 'cs_depo',
+  region: 'cs_region',
   surveyors: 'cs_surveyors_cache_v1',
 };
 
