@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  csvSafe, driveThumb, findAccount, formatDistance, formatItem, haversine, itemFilled, matchCustomer, matchStatus,
+  accountRegions, csvSafe, driveThumb, findAccount, formatDistance, formatItem, haversine, itemFilled, matchCustomer, matchStatus,
   outboxAfterSync, sameRegion, surveyorsForDepo, toNum,
 } from '../src/lib';
 import { tilesFor } from '../src/components/ui';
@@ -14,8 +14,11 @@ describe('konfigurasi role', () => {
   it('PIN ditulis huruf kecil tanpa spasi di ujung (agar bisa dicocokkan saat login)', () => {
     Object.keys(PINS).forEach((pin) => expect(pin, `PIN "${pin}"`).toBe(pin.trim().toLowerCase()));
   });
-  it('setiap akun punya region (string; kosong = semua region)', () => {
-    Object.entries(PINS).forEach(([pin, a]) => expect(typeof a.region, `PIN "${pin}"`).toBe('string'));
+  it('setiap akun punya region (teks atau daftar teks; kosong = semua region)', () => {
+    Object.entries(PINS).forEach(([pin, a]) => {
+      const list = Array.isArray(a.region) ? a.region : [a.region];
+      list.forEach((r) => expect(typeof r, `PIN "${pin}"`).toBe('string'));
+    });
   });
   it('semua kunci halaman di ROLE_ACCESS valid (cegah salah ketik)', () => {
     Object.entries(ROLE_ACCESS).forEach(([role, pages]) =>
@@ -40,6 +43,14 @@ describe('akun per region', () => {
     expect(sameRegion('JATAKALBAR', 'JABAR')).toBe(false);
     expect(sameRegion('JATAKALBAR', undefined)).toBe(false);
     expect(sameRegion('', 'JABAR')).toBe(true);
+  });
+  it('akun beberapa region: hanya region di daftar', () => {
+    const ps = ['PS JABAR1', 'ps kalbar '];
+    expect(accountRegions(ps)).toEqual(['PS JABAR1', 'PS KALBAR']);
+    expect(accountRegions('')).toBeNull();
+    expect(accountRegions(['', ' '])).toBeNull();
+    expect(sameRegion(ps, 'PS KALBAR')).toBe(true);
+    expect(sameRegion(ps, 'JABAR1')).toBe(false);
   });
 });
 

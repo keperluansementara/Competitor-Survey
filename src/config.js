@@ -19,6 +19,8 @@ export const GAS_READY = !GAS_URL.includes('GANTI_DENGAN');
 // - PIN ditulis huruf kecil (saat login tidak peka huruf besar/kecil & spasi di ujung diabaikan).
 // - `region` harus sama dengan kolom "Region" di master (huruf besar/kecil bebas); data otomatis terfilter.
 // - `region: ''` = semua region (muncul pilihan Region di aplikasi).
+// - Beberapa region sekaligus: tulis sebagai daftar, mis. region: ['PS JABAR1', 'PS JABAR2']
+//   (muncul pilihan Region yang dibatasi ke daftar itu).
 // - Region baru: tambahkan mis. '1234-jabar': { role: 'surveyor', region: 'JABAR' }.
 // Catatan: PIN dicek di sisi browser — ini pembatas akses menu, bukan pengamanan data.
 export const PINS = {
@@ -31,6 +33,8 @@ export const PINS = {
   'admin-jabar1': { role: 'admin', region: 'JABAR1' },
   'user-jabar2': { role: 'surveyor', region: 'JABAR2' },
   'admin-jabar2': { role: 'admin', region: 'JABAR2' },
+  'user-ps': { role: 'surveyor', region: ['PS JABAR1', 'PS JABAR2', 'PS JABOBEKA', 'PS KALBAR'] },
+  'admin-ps': { role: 'admin', region: ['PS JABAR1', 'PS JABAR2', 'PS JABOBEKA', 'PS KALBAR'] },
 };
 
 // Halaman yang boleh dibuka tiap role (urutan di sini tidak berpengaruh; urutan menu mengikuti sidebar).

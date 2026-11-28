@@ -8,7 +8,7 @@ import {
   RefreshCw, Search, UploadCloud, Wifi, WifiOff, X,
 } from 'lucide-react';
 import { APP_NAME, APP_TAGLINE, GAS_READY, LS_KEYS, ROLE_ACCESS, SESSION_VERSION } from './config';
-import { fetchResults, fetchSurveyors, loadMaster, lsGet, lsSet, outboxAfterSync, postToGas, sameRegion } from './lib';
+import { accountRegions, fetchResults, fetchSurveyors, loadMaster, lsGet, lsSet, outboxAfterSync, postToGas, sameRegion } from './lib';
 import { Logo, ScopeSelect } from './components/ui';
 import OutboxPanel from './components/OutboxPanel';
 import Login from './pages/Login';
@@ -52,7 +52,7 @@ const SEARCH_PLACEHOLDER = {
 export default function App() {
   const [session, setSessionState] = useState(loadSession);
   const role = session?.role;
-  const accountRegion = session?.region || ''; // '' = akun semua region
+  const accountRegion = session?.region || ''; // '' = akun semua region; bisa juga daftar region
   const [page, setPage] = useState('list');
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -234,14 +234,20 @@ export default function App() {
     return m;
   }, [results, localDone, outbox]);
 
-  // Region: akun region terkunci ke region-nya; akun semua region (region '') boleh memilih
+  // Region: akun satu region terkunci ke region-nya; akun semua region / beberapa region boleh memilih
+  const allowedRegions = useMemo(() => accountRegions(accountRegion), [accountRegion]); // null = semua
+  const canPickRegion = !allowedRegions || allowedRegions.length > 1;
   const regions = useMemo(
-    () => [...new Set(customers.map((c) => String(c.region || '').trim().toUpperCase()).filter(Boolean))].sort(),
-    [customers]
+    () => [...new Set(customers.map((c) => String(c.region || '').trim().toUpperCase()).filter(Boolean))]
+      .filter((r) => !allowedRegions || allowedRegions.includes(r))
+      .sort(),
+    [customers, allowedRegions]
   );
-  const activeRegion = accountRegion || (regions.includes(regionPick) ? regionPick : '');
-  const regionCustomers = useMemo(() => customers.filter((c) => sameRegion(activeRegion, c.region)), [customers, activeRegion]);
-  const regionResults = useMemo(() => results.filter((r) => sameRegion(activeRegion, r.region)), [results, activeRegion]);
+  const activeRegion = canPickRegion ? (regions.includes(regionPick) ? regionPick : '') : allowedRegions[0];
+  const regionScope = activeRegion || allowedRegions || ''; // region terpilih, atau semua region milik akun
+  const regionCustomers = useMemo(() => customers.filter((c) => sameRegion(regionScope, c.region)), [customers, regionScope]);
+  const regionResults = useMemo(() => results.filter((r) => sameRegion(regionScope, r.region)), [results, regionScope]);
+  const regionLabel = !allowedRegions ? 'ALL REGION' : allowedRegions.length > 2 ? `${allowedRegions.length} REGION` : allowedRegions.join(', ');
 
   // Filter Depo (Workplace) berlaku untuk List, Map, Gallery, Toko Sukses & Dashboard
   const workplaces = useMemo(
@@ -325,7 +331,7 @@ export default function App() {
             <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-500 flex items-center justify-center shrink-0"><Globe size={18} /></div>
             <div className="min-w-0">
               <div className="font-extrabold text-sm text-slate-900 truncate">{APP_NAME} {APP_TAGLINE}</div>
-              <div className="text-[10px] font-extrabold tracking-widest text-slate-400">{`${String(role).toUpperCase()} ACCESS · ${accountRegion ? accountRegion.toUpperCase() : 'ALL REGION'}`}</div>
+              <div className="text-[10px] font-extrabold tracking-widest text-slate-400">{`${String(role).toUpperCase()} ACCESS · ${regionLabel}`}</div>
             </div>
             {showSearch && (
               <div className="hidden md:block flex-1 max-w-xl mx-auto relative">
@@ -370,7 +376,7 @@ export default function App() {
           )}
           {!selected && DEPO_PAGES.includes(page) && allowed.includes(page) && (
             <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-              {!accountRegion && (
+              {canPickRegion && (
                 <ScopeSelect id="region-select" icon={Globe} label="REGION" allLabel="Semua Region"
                   options={regions} value={activeRegion} onChange={setRegionPick} />
               )}

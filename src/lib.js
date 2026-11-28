@@ -219,9 +219,19 @@ export const matchStatus = (status, filter) => filter === 'all' || (filter === '
 /** Akun dari PIN yang diketik: tidak peka huruf besar/kecil, spasi di ujung diabaikan. */
 export const findAccount = (pins, input) => pins[String(input || '').trim().toLowerCase()] || null;
 
-/** Region kosong = semua region; perbandingan tidak peka huruf besar/kecil & spasi. */
-export const sameRegion = (region, value) =>
-  !region || String(value || '').trim().toUpperCase() === String(region).trim().toUpperCase();
+const normRegion = (v) => String(v || '').trim().toUpperCase();
+
+/** Region akun → daftar region (huruf besar), atau null = semua region. Menerima '' / 'X' / ['X', 'Y']. */
+export const accountRegions = (region) => {
+  const list = (Array.isArray(region) ? region : [region]).map(normRegion).filter(Boolean);
+  return list.length ? [...new Set(list)] : null;
+};
+
+/** Region kosong = semua region; boleh satu region atau daftar. Tidak peka huruf besar/kecil & spasi. */
+export const sameRegion = (region, value) => {
+  const list = accountRegions(region);
+  return !list || list.includes(normRegion(value));
+};
 
 export const matchCustomer = (c, search) => {
   const s = (search || '').toLowerCase();

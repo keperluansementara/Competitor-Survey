@@ -10,3 +10,6 @@ dist
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# Backup data produksi (jangan di-commit)
+backups
