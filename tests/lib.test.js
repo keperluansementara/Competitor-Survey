@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   accountRegions, csvSafe, driveThumb, findAccount, formatDistance, formatItem, haversine, itemFilled, matchCustomer, matchStatus,
-  outboxAfterSync, sameRegion, surveyorsForDepo, toNum,
+  outboxAfterSync, progressBy, sameRegion, surveyorsForDepo, toNum,
 } from '../src/lib';
 import { tilesFor } from '../src/components/ui';
 import { sortByTime } from '../src/pages/resultFilters';
@@ -72,6 +72,20 @@ describe('surveyorsForDepo', () => {
   });
   it('daftar kosong → [] (form kembali ke input teks)', () => {
     expect(surveyorsForDepo([], 'DEPO A')).toEqual([]);
+  });
+});
+
+describe('progressBy', () => {
+  it('menghitung progres per kelompok, urut abjad; kosong → "-"', () => {
+    const cs = [
+      { id: 1, workplace: 'DEPO B' }, { id: 2, workplace: 'DEPO A' },
+      { id: 3, workplace: 'DEPO A' }, { id: 4, workplace: '' },
+    ];
+    expect(progressBy(cs, new Set([2, 4]), (c) => c.workplace)).toEqual([
+      { key: '-', total: 1, done: 1, pct: 100 },
+      { key: 'DEPO A', total: 2, done: 1, pct: 50 },
+      { key: 'DEPO B', total: 1, done: 0, pct: 0 },
+    ]);
   });
 });
 

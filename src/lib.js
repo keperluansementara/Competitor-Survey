@@ -216,6 +216,21 @@ export const outboxAfterSync = (current, sentIds, errors = {}) =>
 /** Filter status survei: 'all' | 'belum' (belum ada status) | 'selesai' (terkirim atau di Outbox). */
 export const matchStatus = (status, filter) => filter === 'all' || (filter === 'belum' ? !status : !!status);
 
+/** Progres survei per kelompok (region / depo / kecamatan): [{ key, total, done, pct }], urut abjad. */
+export const progressBy = (customers, doneIds, keyOf) => {
+  const m = new Map();
+  customers.forEach((c) => {
+    const key = String(keyOf(c) || '').trim() || '-';
+    const v = m.get(key) || { key, total: 0, done: 0 };
+    v.total++;
+    if (doneIds.has(c.id)) v.done++;
+    m.set(key, v);
+  });
+  return [...m.values()]
+    .map((v) => ({ ...v, pct: v.total ? Math.round((v.done / v.total) * 100) : 0 }))
+    .sort((a, b) => a.key.localeCompare(b.key));
+};
+
 /** Akun dari PIN yang diketik: tidak peka huruf besar/kecil, spasi di ujung diabaikan. */
 export const findAccount = (pins, input) => pins[String(input || '').trim().toLowerCase()] || null;
 

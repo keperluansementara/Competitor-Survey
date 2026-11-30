@@ -1,8 +1,10 @@
-import React, { useMemo } from 'react';
-import { BarChart3, CheckCircle2, MapPin, Tag, Target, Users, XCircle } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { BarChart3, Building2, CheckCircle2, ChevronRight, Globe, MapPin, Tag, Target, Users, XCircle } from 'lucide-react';
 import { PRODUCT_CATEGORIES, PRODUCTS } from '../config';
-import { formatRupiah } from '../lib';
+import { formatRupiah, progressBy } from '../lib';
 import { PageTitle } from '../components/ui';
+
+const regionOf = (c) => String(c?.region || '').trim().toUpperCase();
 
 export default function Dashboard({ customers, results }) {
   // Satu toko bisa disurvei ulang — pakai hasil terbaru per ID untuk progres & harga
@@ -22,16 +24,24 @@ export default function Dashboard({ customers, results }) {
   const valid = inMaster.filter((r) => r.statusLokasi === 'VALID').length;
   const pct = total ? Math.round((done / total) * 100) : 0;
 
-  const perKec = useMemo(() => {
-    const doneIds = new Set(latest.map((r) => r.idPelanggan));
-    const m = {};
-    customers.forEach((c) => {
-      m[c.kecamatan] ??= { total: 0, done: 0 };
-      m[c.kecamatan].total++;
-      if (doneIds.has(c.id)) m[c.kecamatan].done++;
+  // Progres bertingkat: Region → Depo → Kecamatan (di dalam depo)
+  const doneIds = useMemo(() => new Set(latest.map((r) => r.idPelanggan)), [latest]);
+  const perRegion = useMemo(() => progressBy(customers, doneIds, regionOf), [customers, doneIds]);
+  const depoByRegion = useMemo(() => {
+    const depos = progressBy(customers, doneIds, (c) => c.workplace).map((d) => {
+      const inDepo = customers.filter((c) => (c.workplace || '-') === d.key);
+      return { ...d, region: regionOf(inDepo[0]) || '-', kecamatan: progressBy(inDepo, doneIds, (c) => c.kecamatan) };
     });
-    return Object.entries(m).sort((a, b) => b[1].total - a[1].total);
-  }, [customers, latest]);
+    return perRegion.map((r) => ({ region: r.key, depos: depos.filter((d) => d.region === r.key) }));
+  }, [customers, doneIds, perRegion]);
+  const [openDepo, setOpenDepo] = useState(() => new Set());
+  const toggleDepo = (key) =>
+    setOpenDepo((s) => {
+      const next = new Set(s);
+      next.has(key) ? next.delete(key) : next.add(key);
+      return next;
+    });
+  const singleDepo = depoByRegion.length === 1 && depoByRegion[0].depos.length === 1; // filter 1 depo → langsung terbuka
 
   // Market share by unit (Qty) per kategori + statistik harga per unit
   const shareByCat = useMemo(() => {
@@ -74,22 +84,40 @@ export default function Dashboard({ customers, results }) {
         <Kpi icon={XCircle} value={done - valid} label="Luar Radius" tone="rose" />
       </div>
 
-      <Panel icon={MapPin} title="Progres per Kecamatan">
+      <Panel icon={Globe} title="Progres Pencapaian per Region">
         <div className="grid md:grid-cols-2 gap-x-10 gap-y-5">
-          {perKec.map(([kec, v]) => {
-            const p = v.total ? Math.round((v.done / v.total) * 100) : 0;
-            return (
-              <div key={kec}>
-                <div className="flex justify-between items-center mb-1.5">
-                  <span className="text-xs font-black text-slate-800 uppercase">{kec}</span>
-                  <span className="text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200 rounded-md px-1.5 py-0.5">{v.done} / {v.total} ({p}%)</span>
-                </div>
-                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                  <div className="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-500" style={{ width: `${p}%` }} />
-                </div>
+          {perRegion.map((r) => <ProgressRow key={r.key} item={r} size="lg" />)}
+        </div>
+      </Panel>
+
+      <Panel icon={Building2} title="Progres Pencapaian per Depo — klik depo untuk melihat per kecamatan">
+        <div className="space-y-6">
+          {depoByRegion.map(({ region, depos }) => (
+            <div key={region}>
+              {depoByRegion.length > 1 && (
+                <div className="text-[10px] font-extrabold tracking-[0.2em] text-slate-400 uppercase mb-2">{region}</div>
+              )}
+              <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl">
+                {depos.map((d) => {
+                  const open = singleDepo || openDepo.has(d.key);
+                  return (
+                    <div key={d.key}>
+                      <button type="button" onClick={() => toggleDepo(d.key)} aria-expanded={open}
+                        className="w-full flex items-center gap-3 px-3 py-3 text-left hover:bg-slate-50">
+                        <ChevronRight size={16} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`} />
+                        <div className="flex-1 min-w-0"><ProgressRow item={d} /></div>
+                      </button>
+                      {open && (
+                        <div className="grid md:grid-cols-2 gap-x-10 gap-y-4 px-10 pb-4 pt-1 bg-slate-50/60">
+                          {d.kecamatan.map((k) => <ProgressRow key={k.key} item={k} size="sm" />)}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       </Panel>
 
@@ -178,6 +206,25 @@ function Kpi({ icon: Icon, value, label, tone, badge }) {
       {badge && <span className="absolute top-5 right-5 text-[10px] font-extrabold bg-emerald-50 text-emerald-600 border border-emerald-200 rounded-md px-1.5 py-0.5">{badge}</span>}
       <div className={`relative mt-4 text-3xl font-black ${valCls}`}>{value.toLocaleString('id-ID')}</div>
       <div className="relative text-[10px] font-extrabold tracking-widest text-slate-500 uppercase mt-1">{label}</div>
+    </div>
+  );
+}
+
+// Satu baris progres: nama, "done / total (pct%)", dan bar
+function ProgressRow({ item: { key: name, done, total, pct }, size = 'md' }) {
+  const text = size === 'lg' ? 'text-sm' : size === 'sm' ? 'text-[11px]' : 'text-xs';
+  const bar = size === 'lg' ? 'h-2.5' : size === 'sm' ? 'h-1.5' : 'h-2';
+  return (
+    <div>
+      <div className="flex justify-between items-center gap-2 mb-1.5">
+        <span className={`${text} font-black text-slate-800 uppercase truncate`}>{name}</span>
+        <span className="shrink-0 text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200 rounded-md px-1.5 py-0.5">
+          {done.toLocaleString('id-ID')} / {total.toLocaleString('id-ID')} ({pct}%)
+        </span>
+      </div>
+      <div className={`${bar} rounded-full bg-slate-100 overflow-hidden`}>
+        <div className="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-500" style={{ width: `${pct}%` }} />
+      </div>
     </div>
   );
 }
