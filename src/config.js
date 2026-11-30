@@ -46,6 +46,9 @@ export const ROLE_ACCESS = {
   admin: ['list', 'map', 'gallery', 'sukses', 'dashboard', 'about', 'feedback'],
 };
 
+// Role yang boleh Export Data (.CSV) di List Toko Sukses. Role lain tidak melihat tombolnya.
+export const EXPORT_ROLES = ['admin'];
+
 // Versi sesi diturunkan dari PINS: mengganti PIN otomatis memaksa semua perangkat login ulang.
 export const SESSION_VERSION = [...JSON.stringify(PINS)].reduce((h, ch) => ((h * 31 + ch.charCodeAt(0)) | 0), 7).toString(36);
 

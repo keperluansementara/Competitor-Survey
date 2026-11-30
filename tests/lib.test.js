@@ -4,12 +4,15 @@ import {
   outboxAfterSync, sameRegion, surveyorsForDepo, toNum,
 } from '../src/lib';
 import { tilesFor } from '../src/components/ui';
-import { PINS, ROLE_ACCESS } from '../src/config';
+import { EXPORT_ROLES, PINS, ROLE_ACCESS } from '../src/config';
 
 describe('konfigurasi role', () => {
   const PAGES = ['list', 'map', 'gallery', 'sukses', 'dashboard', 'about', 'feedback'];
   it('setiap role di PINS punya daftar halaman di ROLE_ACCESS', () => {
     Object.values(PINS).forEach(({ role }) => expect(ROLE_ACCESS[role], `role "${role}"`).toBeDefined());
+  });
+  it('hanya admin yang boleh export CSV', () => {
+    expect(EXPORT_ROLES).toEqual(['admin']);
   });
   it('PIN ditulis huruf kecil tanpa spasi di ujung (agar bisa dicocokkan saat login)', () => {
     Object.keys(PINS).forEach((pin) => expect(pin, `PIN "${pin}"`).toBe(pin.trim().toLowerCase()));

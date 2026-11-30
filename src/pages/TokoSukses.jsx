@@ -5,7 +5,7 @@ import { exportResultsCsv, formatDistance, itemFilled } from '../lib';
 import { Empty, LocationBadge, PageTitle, ResultDetailModal, Segmented } from '../components/ui';
 import { filterByLocation, matchSearch } from './resultFilters';
 
-export default function TokoSukses({ results, search }) {
+export default function TokoSukses({ results, search, canExport = false }) {
   const [filter, setFilter] = useState('all');
   const [detail, setDetail] = useState(null);
   const closeDetail = useCallback(() => setDetail(null), []);
@@ -20,10 +20,12 @@ export default function TokoSukses({ results, search }) {
         right={
           <div className="flex flex-wrap gap-2">
             <Segmented value={filter} onChange={setFilter} options={[['all', 'SEMUA'], ['valid', 'VALID'], ['luar', 'LUAR RADIUS']]} />
-            <button onClick={() => exportResultsCsv(rows)} disabled={!rows.length}
-              className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-extrabold tracking-wider px-4 py-2.5 rounded-xl shadow-lg shadow-emerald-500/30 disabled:opacity-50">
-              <Download size={15} /> EXPORT DATA (.CSV)
-            </button>
+            {canExport && (
+              <button onClick={() => exportResultsCsv(rows)} disabled={!rows.length}
+                className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-extrabold tracking-wider px-4 py-2.5 rounded-xl shadow-lg shadow-emerald-500/30 disabled:opacity-50">
+                <Download size={15} /> EXPORT DATA (.CSV)
+              </button>
+            )}
           </div>
         } />
       {!rows.length ? <Empty /> : (
@@ -41,10 +43,10 @@ export default function TokoSukses({ results, search }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {rows.map((r) => {
+              {rows.map((r, i) => {
                 const filled = PRODUCTS.filter((p) => itemFilled(r.items?.[p.key])).length;
                 return (
-                  <tr key={r.submissionId || r.tglSurvei + r.idPelanggan} onClick={() => setDetail(r)} className="hover:bg-slate-50 cursor-pointer">
+                  <tr key={r.submissionId || `${r.tglSurvei}|${r.idPelanggan}|${i}`} onClick={() => setDetail(r)} className="hover:bg-slate-50 cursor-pointer">
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-slate-900 uppercase">{r.namaPelanggan}</span>

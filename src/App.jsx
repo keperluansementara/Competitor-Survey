@@ -7,7 +7,7 @@ import {
   BarChart3, CheckSquare, Globe, Image, Info, List, LogOut, MapPin, Menu, MessageSquare,
   RefreshCw, Search, UploadCloud, Wifi, WifiOff, X,
 } from 'lucide-react';
-import { APP_NAME, APP_TAGLINE, GAS_READY, LS_KEYS, ROLE_ACCESS, SESSION_VERSION } from './config';
+import { APP_NAME, APP_TAGLINE, EXPORT_ROLES, GAS_READY, LS_KEYS, ROLE_ACCESS, SESSION_VERSION } from './config';
 import { accountRegions, fetchResults, fetchSurveyors, loadMaster, lsGet, lsSet, outboxAfterSync, postToGas, sameRegion } from './lib';
 import { Logo, ScopeSelect } from './components/ui';
 import OutboxPanel from './components/OutboxPanel';
@@ -288,7 +288,7 @@ export default function App() {
       list: <ListValidasi key={activeRegion + activeDepo} customers={scopedCustomers} statusById={statusById} search={search} onSelect={setSelected} />,
       map: <MapPage key={activeRegion + activeDepo} customers={scopedCustomers} statusById={statusById} search={search} onSelect={setSelected} />,
       gallery: <Gallery results={scopedResults} search={search} />,
-      sukses: <TokoSukses results={scopedResults} search={search} />,
+      sukses: <TokoSukses results={scopedResults} search={search} canExport={EXPORT_ROLES.includes(role)} />,
       dashboard: <Dashboard customers={scopedCustomers} results={scopedResults} />,
       about: <About />,
       feedback: <Feedback role={role} surveyor={surveyor} />,

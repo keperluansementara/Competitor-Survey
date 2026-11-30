@@ -18,8 +18,8 @@ export default function Gallery({ results, search }) {
         right={<Segmented value={filter} onChange={setFilter} options={[['all', 'SEMUA'], ['valid', 'VALID'], ['luar', 'LUAR RADIUS']]} />} />
       {!rows.length && <Empty />}
       <div className="grid gap-4 grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-        {rows.map((r) => (
-          <button key={r.submissionId || r.tglSurvei + r.idPelanggan} onClick={() => setDetail(r)}
+        {rows.map((r, i) => (
+          <button key={r.submissionId || `${r.tglSurvei}|${r.idPelanggan}|${i}`} onClick={() => setDetail(r)}
             className="text-left bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hover:shadow-md transition">
             <div className="relative aspect-[4/3] bg-slate-100">
               <img src={driveThumb(r.foto, 500)} alt="" loading="lazy" className="w-full h-full object-cover" />
