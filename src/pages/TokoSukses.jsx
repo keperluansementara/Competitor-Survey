@@ -32,10 +32,11 @@ export default function TokoSukses({ results, search, canExport = false }) {
         } />
       {!rows.length ? <Empty /> : (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-          <table className="w-full text-sm min-w-[760px]">
+          <table className="w-full text-sm min-w-[900px]">
             <thead>
               <tr className="text-[10px] font-extrabold tracking-widest text-slate-400 uppercase text-left border-b">
                 <th className="px-5 py-4">Nama Toko</th>
+                <th className="px-3 py-4">Depo</th>
                 <th className="px-3 py-4">Kecamatan</th>
                 <th className="px-3 py-4">Surveyor</th>
                 <th className="px-3 py-4">Waktu Validasi</th>
@@ -56,6 +57,7 @@ export default function TokoSukses({ results, search, canExport = false }) {
                       </div>
                       <div className="text-[11px] text-slate-400">{r.idPelanggan}</div>
                     </td>
+                    <td className="px-3 py-3.5 text-slate-600">{r.workplace || '-'}</td>
                     <td className="px-3 py-3.5 text-slate-600">{r.kecamatan}</td>
                     <td className="px-3 py-3.5 text-slate-700 font-semibold">{r.surveyor}</td>
                     <td className="px-3 py-3.5 text-slate-600 whitespace-nowrap">{r.tglSurvei}</td>
