@@ -290,6 +290,8 @@ export function ResultDetailModal({ row, onClose }) {
               <Info label="Jarak Validasi">{formatDistance(row.jarakMeter)}</Info>
               <Info label="Akurasi GPS">{row.akurasiGps ? `±${row.akurasiGps} m` : '-'}</Info>
               <Info label="Kecamatan">{row.kecamatan || '-'}</Info>
+              <Info label="Channel">{row.channel || '-'}</Info>
+              <Info label="Depo">{row.workplace || '-'}</Info>
             </div>
             {row.alasanLokasi && <Info label="Alasan Lokasi">{row.alasanLokasi}</Info>}
             <div className="flex gap-2">
