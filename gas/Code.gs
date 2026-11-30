@@ -21,23 +21,40 @@ var TIMEZONE = 'Asia/Jakarta';
 
 // HARUS sama urutan & isinya dengan PRODUCTS[].key di src/config.js
 var PRODUCTS = [
-  'TICTAC PERBALL',
-  'SUKRO OVEN PERBALL',
+  'TICTAC 1000 PERBALL',
+  'SUKRO OVEN 1000 PERBALL',
   'ROMA MALKIST 1000 ALL SATUAN KARTON',
-  'ASTOR SINGLE PERKARTON',
+  'ASTOR SINGLE 1000 PERKARTON',
   'FRENCH FRIES 2000 PERKARTON',
   'TARO 2000 PERKARTON',
-  'TEH RIO PERKARTON',
-  'TEH GELAS PERKARTON',
-  'ALE-ALE PERKARTON',
-  'LA VONTEA PERKARTON',
+  'TEH RIO 1000 PERKARTON',
+  'TEH GELAS 1000 PERKARTON',
+  'ALE-ALE 1000 PERKARTON',
+  'LA VONTEA 1000 PERKARTON',
   'SEMESTA TEH 1000 PEKARTON',
-  'BONTEH MATCHA PERKARTON',
-  'BENG-BENG DRINK PERKARTON',
-  'SUKRO PERBALL',
-  'POTABEE PERKARTON',
-  'OLALA PERKARTON'
+  'BONTEH MATCHA RTS 2000 PERKARTON',
+  'BENG-BENG DRINK RTS 2000 PERKARTON',
+  'SUKRO 1000 PERBALL',
+  'POTABEE 2000 PERKARTON',
+  'OLALA 1000 PERKARTON'
 ];
+
+// Nama produk lama → nama baru. Survei yang masih tertahan di Outbox HP (dikirim dengan nama lama)
+// tetap masuk ke kolom yang benar.
+var LEGACY_PRODUCT_KEYS = {
+  'TICTAC PERBALL': 'TICTAC 1000 PERBALL',
+  'SUKRO OVEN PERBALL': 'SUKRO OVEN 1000 PERBALL',
+  'ASTOR SINGLE PERKARTON': 'ASTOR SINGLE 1000 PERKARTON',
+  'TEH RIO PERKARTON': 'TEH RIO 1000 PERKARTON',
+  'TEH GELAS PERKARTON': 'TEH GELAS 1000 PERKARTON',
+  'ALE-ALE PERKARTON': 'ALE-ALE 1000 PERKARTON',
+  'LA VONTEA PERKARTON': 'LA VONTEA 1000 PERKARTON',
+  'BONTEH MATCHA PERKARTON': 'BONTEH MATCHA RTS 2000 PERKARTON',
+  'BENG-BENG DRINK PERKARTON': 'BENG-BENG DRINK RTS 2000 PERKARTON',
+  'SUKRO PERBALL': 'SUKRO 1000 PERBALL',
+  'POTABEE PERKARTON': 'POTABEE 2000 PERKARTON',
+  'OLALA PERKARTON': 'OLALA 1000 PERKARTON'
+};
 
 // Header Tab "Report Hasil Survei" — urutannya = urutan rowData di doPost()
 // A s/d AG = struktur asli spreadsheet; AH s/d AP = kolom tambahan untuk fitur inti
@@ -393,7 +410,11 @@ function normalizeKey_(k) {
 }
 function normalizeKeys_(obj) {
   var out = {};
-  Object.keys(obj).forEach(function (k) { out[normalizeKey_(k)] = obj[k]; });
+  Object.keys(obj).forEach(function (k) {
+    var key = normalizeKey_(k);
+    var target = LEGACY_PRODUCT_KEYS[key] || key;
+    if (target === key || !(target in out)) out[target] = obj[k]; // nama baru menang atas alias lama
+  });
   return out;
 }
 

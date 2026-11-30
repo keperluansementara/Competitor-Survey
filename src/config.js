@@ -84,22 +84,22 @@ export const MASTER_COLS = {
 // `cat` = grouping di form survei & market share Dashboard. Boleh diganti / ditambah kategori baru
 // (mis. 'Biskuit'); urutan grup mengikuti kemunculan pertama kategori di daftar ini.
 export const PRODUCTS = [
-  { key: 'TICTAC PERBALL', label: 'TicTac', unit: 'Ball', cat: 'Snack' },
-  { key: 'SUKRO OVEN PERBALL', label: 'Sukro Oven', unit: 'Ball', cat: 'Snack' },
+  { key: 'TICTAC 1000 PERBALL', label: 'TicTac 1000', unit: 'Ball', cat: 'Snack' },
+  { key: 'SUKRO OVEN 1000 PERBALL', label: 'Sukro Oven 1000', unit: 'Ball', cat: 'Snack' },
   { key: 'ROMA MALKIST 1000 ALL SATUAN KARTON', label: 'Roma Malkist 1000 (All)', unit: 'Karton', cat: 'Snack' },
-  { key: 'ASTOR SINGLE PERKARTON', label: 'Astor Single', unit: 'Karton', cat: 'Snack' },
+  { key: 'ASTOR SINGLE 1000 PERKARTON', label: 'Astor Single 1000', unit: 'Karton', cat: 'Snack' },
   { key: 'FRENCH FRIES 2000 PERKARTON', label: 'French Fries 2000', unit: 'Karton', cat: 'Snack' },
   { key: 'TARO 2000 PERKARTON', label: 'Taro 2000', unit: 'Karton', cat: 'Snack' },
-  { key: 'TEH RIO PERKARTON', label: 'Teh Rio', unit: 'Karton', cat: 'Minuman' },
-  { key: 'TEH GELAS PERKARTON', label: 'Teh Gelas', unit: 'Karton', cat: 'Minuman' },
-  { key: 'ALE-ALE PERKARTON', label: 'Ale-Ale', unit: 'Karton', cat: 'Minuman' },
-  { key: 'LA VONTEA PERKARTON', label: 'La Vontea', unit: 'Karton', cat: 'Minuman' },
+  { key: 'TEH RIO 1000 PERKARTON', label: 'Teh Rio 1000', unit: 'Karton', cat: 'Minuman' },
+  { key: 'TEH GELAS 1000 PERKARTON', label: 'Teh Gelas 1000', unit: 'Karton', cat: 'Minuman' },
+  { key: 'ALE-ALE 1000 PERKARTON', label: 'Ale-Ale 1000', unit: 'Karton', cat: 'Minuman' },
+  { key: 'LA VONTEA 1000 PERKARTON', label: 'La Vontea 1000', unit: 'Karton', cat: 'Minuman' },
   { key: 'SEMESTA TEH 1000 PEKARTON', label: 'Semesta Teh 1000', unit: 'Karton', cat: 'Minuman' },
-  { key: 'BONTEH MATCHA PERKARTON', label: 'Bonteh Matcha', unit: 'Karton', cat: 'Minuman' },
-  { key: 'BENG-BENG DRINK PERKARTON', label: 'Beng-Beng Drink', unit: 'Karton', cat: 'Minuman' },
-  { key: 'SUKRO PERBALL', label: 'Sukro', unit: 'Ball', cat: 'Snack' },
-  { key: 'POTABEE PERKARTON', label: 'Potabee', unit: 'Karton', cat: 'Snack' },
-  { key: 'OLALA PERKARTON', label: 'Olala', unit: 'Karton', cat: 'Minuman' },
+  { key: 'BONTEH MATCHA RTS 2000 PERKARTON', label: 'Bonteh Matcha RTS 2000', unit: 'Karton', cat: 'Minuman' },
+  { key: 'BENG-BENG DRINK RTS 2000 PERKARTON', label: 'Beng-Beng Drink RTS 2000', unit: 'Karton', cat: 'Minuman' },
+  { key: 'SUKRO 1000 PERBALL', label: 'Sukro 1000', unit: 'Ball', cat: 'Snack' },
+  { key: 'POTABEE 2000 PERKARTON', label: 'Potabee 2000', unit: 'Karton', cat: 'Snack' },
+  { key: 'OLALA 1000 PERKARTON', label: 'Olala 1000', unit: 'Karton', cat: 'Minuman' },
 ];
 
 export const PRODUCT_CATEGORIES = [...new Set(PRODUCTS.map((p) => p.cat))];

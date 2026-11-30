@@ -26,7 +26,7 @@ const validPayload = () => ({
   jarakMeter: 30,
   akurasiGps: 8,
   statusLokasi: 'VALID',
-  items: { 'TICTAC PERBALL': { qty: 10, pack: 5, harga: 100000 }, 'OLALA PERKARTON': { qty: 0, pack: '', harga: 55000 } },
+  items: { 'TICTAC 1000 PERBALL': { qty: 10, pack: 5, harga: 100000 }, 'OLALA 1000 PERKARTON': { qty: 0, pack: '', harga: 55000 } },
   foto: 'data:image/jpeg;base64,AAAA',
   ttd: 'data:image/png;base64,AAAA',
 });
@@ -103,11 +103,21 @@ describe('buildRow_', () => {
     const col = (name) => row[gas.HEADERS.indexOf(name)];
     expect(row).toHaveLength(42);
     expect(col('ID Pelanngan')).toBe("'0008-08-000008961");
-    expect(col('TICTAC PERBALL')).toBe("'10/5/100.000");
-    expect(col('OLALA PERKARTON')).toBe("'0/0/55.000");
-    expect(col('SUKRO PERBALL')).toBe('');
+    expect(col('TICTAC 1000 PERBALL')).toBe("'10/5/100.000");
+    expect(col('OLALA 1000 PERKARTON')).toBe("'0/0/55.000");
+    expect(col('SUKRO 1000 PERBALL')).toBe('');
     expect(col('Lat Akhir (Aktual)')).toBe(-6.1741);
     expect(col('Foto Bukti')).toBe('FOTO_URL');
     expect(col('Submission ID')).toBe('sub-1');
+  });
+  it('survei Outbox lama (nama produk lama) tetap masuk kolom yang benar', () => {
+    const items = { 'TICTAC PERBALL': { qty: 3, harga: 48000 }, 'sukro  perball': { qty: 2, pack: 1, harga: '' } };
+    const row = gas.buildRow_({ ...validPayload(), items }, '', '');
+    const col = (name) => row[gas.HEADERS.indexOf(name)];
+    expect(col('TICTAC 1000 PERBALL')).toBe("'3/0/48.000");
+    expect(col('SUKRO 1000 PERBALL')).toBe("'2/1/-");
+  });
+  it('setiap alias lama menunjuk ke produk yang ada', () => {
+    Object.values(gas.LEGACY_PRODUCT_KEYS).forEach((k) => expect(gas.PRODUCTS).toContain(k));
   });
 });
