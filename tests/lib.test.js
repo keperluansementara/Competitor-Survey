@@ -4,6 +4,7 @@ import {
   outboxAfterSync, sameRegion, surveyorsForDepo, toNum,
 } from '../src/lib';
 import { tilesFor } from '../src/components/ui';
+import { sortByTime } from '../src/pages/resultFilters';
 import { EXPORT_ROLES, PINS, ROLE_ACCESS } from '../src/config';
 
 describe('konfigurasi role', () => {
@@ -71,6 +72,20 @@ describe('surveyorsForDepo', () => {
   });
   it('daftar kosong → [] (form kembali ke input teks)', () => {
     expect(surveyorsForDepo([], 'DEPO A')).toEqual([]);
+  });
+});
+
+describe('sortByTime', () => {
+  const rows = [
+    { id: 'b', tglSurvei: '2026-11-05 15:18:28' },
+    { id: 'x', tglSurvei: '' },
+    { id: 'c', tglSurvei: '2026-11-23 00:00:00' },
+    { id: 'a', tglSurvei: '2026-11-05 13:12:30' },
+  ];
+  it('terbaru → terlama, dan sebaliknya; tanpa waktu selalu di akhir', () => {
+    expect(sortByTime(rows, 'newest').map((r) => r.id)).toEqual(['c', 'b', 'a', 'x']);
+    expect(sortByTime(rows, 'oldest').map((r) => r.id)).toEqual(['a', 'b', 'c', 'x']);
+    expect(rows[0].id).toBe('b'); // array asli tidak diubah
   });
 });
 

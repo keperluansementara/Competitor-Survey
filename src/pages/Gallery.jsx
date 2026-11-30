@@ -1,21 +1,27 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { driveThumb, formatDistance } from '../lib';
 import { Empty, LocationBadge, PageTitle, ResultDetailModal, Segmented } from '../components/ui';
-import { filterByLocation, matchSearch } from './resultFilters';
+import { filterByLocation, matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
 
 export default function Gallery({ results, search }) {
   const [filter, setFilter] = useState('all');
+  const [sort, setSort] = useState('newest');
   const [detail, setDetail] = useState(null);
   const closeDetail = useCallback(() => setDetail(null), []);
   const rows = useMemo(
-    () => results.filter((r) => r.foto && filterByLocation(r, filter) && matchSearch(r, search)),
-    [results, filter, search]
+    () => sortByTime(results.filter((r) => r.foto && filterByLocation(r, filter) && matchSearch(r, search)), sort),
+    [results, filter, search, sort]
   );
 
   return (
     <div className="max-w-6xl mx-auto">
       <PageTitle title="Data Gallery" subtitle={`Total: ${rows.length} foto`}
-        right={<Segmented value={filter} onChange={setFilter} options={[['all', 'SEMUA'], ['valid', 'VALID'], ['luar', 'LUAR RADIUS']]} />} />
+        right={
+          <div className="flex flex-wrap gap-2">
+            <Segmented value={sort} onChange={setSort} options={SORT_OPTIONS} />
+            <Segmented value={filter} onChange={setFilter} options={[['all', 'SEMUA'], ['valid', 'VALID'], ['luar', 'LUAR RADIUS']]} />
+          </div>
+        } />
       {!rows.length && <Empty />}
       <div className="grid gap-4 grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
         {rows.map((r, i) => (

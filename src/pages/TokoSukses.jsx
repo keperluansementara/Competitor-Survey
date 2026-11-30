@@ -3,15 +3,16 @@ import { Check, Download } from 'lucide-react';
 import { PRODUCTS } from '../config';
 import { exportResultsCsv, formatDistance, itemFilled } from '../lib';
 import { Empty, LocationBadge, PageTitle, ResultDetailModal, Segmented } from '../components/ui';
-import { filterByLocation, matchSearch } from './resultFilters';
+import { filterByLocation, matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
 
 export default function TokoSukses({ results, search, canExport = false }) {
   const [filter, setFilter] = useState('all');
+  const [sort, setSort] = useState('newest');
   const [detail, setDetail] = useState(null);
   const closeDetail = useCallback(() => setDetail(null), []);
   const rows = useMemo(
-    () => results.filter((r) => filterByLocation(r, filter) && matchSearch(r, search)),
-    [results, filter, search]
+    () => sortByTime(results.filter((r) => filterByLocation(r, filter) && matchSearch(r, search)), sort),
+    [results, filter, search, sort]
   );
 
   return (
@@ -19,6 +20,7 @@ export default function TokoSukses({ results, search, canExport = false }) {
       <PageTitle title="List Toko Tervalidasi" subtitle={`Total: ${rows.length} toko`}
         right={
           <div className="flex flex-wrap gap-2">
+            <Segmented value={sort} onChange={setSort} options={SORT_OPTIONS} />
             <Segmented value={filter} onChange={setFilter} options={[['all', 'SEMUA'], ['valid', 'VALID'], ['luar', 'LUAR RADIUS']]} />
             {canExport && (
               <button onClick={() => exportResultsCsv(rows)} disabled={!rows.length}
