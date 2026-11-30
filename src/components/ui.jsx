@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { BarChart3, Building2, CheckCircle2, ExternalLink, Filter, Image as ImageIcon, Navigation, Target, X } from 'lucide-react';
 import { PRODUCTS } from '../config';
-import { driveThumb, formatDistance, formatItem, gmapsRoute, itemFilled } from '../lib';
+import { driveThumb, formatDistance, formatItem, gmapsRoute, itemFilled, LIST_NOTES } from '../lib';
 
 // ============================================================================
 // LOGO
@@ -31,6 +31,17 @@ export function LocationBadge({ status, className = '' }) {
     <span className={`text-[10px] font-extrabold tracking-wide px-2 py-0.5 rounded-md ${
       ok ? 'bg-emerald-500 text-white' : status === 'DI LUAR RADIUS' ? 'bg-rose-500 text-white' : 'bg-slate-400 text-white'} ${className}`}>
       {label}
+    </span>
+  );
+}
+
+// Penanda hasil survei yang tidak cocok dengan list outlet (Tab "Data") — tidak dihitung di progres
+export function ListBadge({ status, className = '' }) {
+  if (!status || status === 'ok') return null;
+  return (
+    <span title="Tidak dihitung di progres survei"
+      className={`inline-block text-[10px] font-extrabold tracking-wide px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300 ${className}`}>
+      {(LIST_NOTES[status] || status).toUpperCase()}
     </span>
   );
 }
@@ -275,6 +286,7 @@ export function ResultDetailModal({ row, onClose }) {
           <div className="min-w-0">
             <div className="font-black text-slate-900 truncate">{row.namaPelanggan}</div>
             <div className="text-xs text-slate-500">{row.idPelanggan} · {row.tglSurvei} · oleh {row.surveyor}</div>
+            <ListBadge status={row.listStatus} className="mt-1" />
           </div>
           <button onClick={onClose} aria-label="Tutup detail" className="p-2 rounded-lg hover:bg-slate-100"><X size={18} /></button>
         </div>

@@ -8,7 +8,7 @@ import {
   RefreshCw, Search, UploadCloud, Wifi, WifiOff, X,
 } from 'lucide-react';
 import { APP_NAME, APP_TAGLINE, EXPORT_ROLES, GAS_READY, LS_KEYS, ROLE_ACCESS, SESSION_VERSION } from './config';
-import { accountRegions, fetchResults, fetchSurveyors, loadMaster, lsGet, lsSet, outboxAfterSync, postToGas, sameRegion } from './lib';
+import { accountRegions, checkResultsAgainstList, fetchResults, fetchSurveyors, loadMaster, lsGet, lsSet, outboxAfterSync, postToGas, sameRegion } from './lib';
 import { Logo, ScopeSelect } from './components/ui';
 import OutboxPanel from './components/OutboxPanel';
 import Login from './pages/Login';
@@ -225,14 +225,17 @@ export default function App() {
     setOutbox(next);
   };
 
+  // Hasil survei divalidasi ke list outlet (Tab "Data"): hanya yang sesuai list dihitung sebagai "Tersurvei"
+  const checkedResults = useMemo(() => checkResultsAgainstList(results, customers), [results, customers]);
+
   // Status per toko: hasil server (semua surveyor) + kiriman lokal + Outbox
   const statusById = useMemo(() => {
     const m = {};
-    results.forEach((r) => (m[r.idPelanggan] = 'sent'));
+    checkedResults.forEach((r) => r.listStatus === 'ok' && (m[r.idPelanggan] = 'sent'));
     Object.entries(localDone).forEach(([id, st]) => st === 'sent' && (m[id] = 'sent'));
     outbox.forEach((o) => (m[o.idPelanggan] ??= 'pending'));
     return m;
-  }, [results, localDone, outbox]);
+  }, [checkedResults, localDone, outbox]);
 
   // Region: akun satu region terkunci ke region-nya; akun semua region / beberapa region boleh memilih
   const allowedRegions = useMemo(() => accountRegions(accountRegion), [accountRegion]); // null = semua
@@ -246,7 +249,7 @@ export default function App() {
   const activeRegion = canPickRegion ? (regions.includes(regionPick) ? regionPick : '') : allowedRegions[0];
   const regionScope = activeRegion || allowedRegions || ''; // region terpilih, atau semua region milik akun
   const regionCustomers = useMemo(() => customers.filter((c) => sameRegion(regionScope, c.region)), [customers, regionScope]);
-  const regionResults = useMemo(() => results.filter((r) => sameRegion(regionScope, r.region)), [results, regionScope]);
+  const regionResults = useMemo(() => checkedResults.filter((r) => sameRegion(regionScope, r.region)), [checkedResults, regionScope]);
   const regionLabel = !allowedRegions ? 'ALL REGION' : allowedRegions.length > 2 ? `${allowedRegions.length} REGION` : allowedRegions.join(', ');
 
   // Filter Depo (Workplace) berlaku untuk List, Map, Gallery, Toko Sukses & Dashboard

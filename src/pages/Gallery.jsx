@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { driveThumb, formatDistance } from '../lib';
-import { Empty, LocationBadge, PageTitle, ResultDetailModal, Segmented } from '../components/ui';
+import { Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, Segmented } from '../components/ui';
 import { filterByLocation, matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
 
 export default function Gallery({ results, search }) {
@@ -34,6 +34,7 @@ export default function Gallery({ results, search }) {
             </div>
             <div className="p-3">
               <div className="font-black text-xs text-slate-900 uppercase truncate">{r.namaPelanggan}</div>
+              <ListBadge status={r.listStatus} className="mt-1" />
               <div className="flex justify-between text-[11px] mt-1">
                 <span className="text-slate-500 truncate">By: {r.surveyor}</span>
                 <span className={`font-bold ${r.statusLokasi === 'VALID' ? 'text-emerald-600' : 'text-rose-500'}`}>{formatDistance(r.jarakMeter)}</span>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  accountRegions, csvSafe, driveThumb, findAccount, formatDistance, formatItem, haversine, itemFilled, matchCustomer, matchStatus,
+  accountRegions, checkResultsAgainstList, csvSafe, outletKey, sameOutlet, driveThumb, findAccount, formatDistance, formatItem, haversine, itemFilled, matchCustomer, matchStatus,
   outboxAfterSync, progressBy, sameRegion, surveyorsForDepo, toNum,
 } from '../src/lib';
 import { tilesFor } from '../src/components/ui';
@@ -86,6 +86,30 @@ describe('progressBy', () => {
       { key: 'DEPO A', total: 2, done: 1, pct: 50 },
       { key: 'DEPO B', total: 1, done: 0, pct: 0 },
     ]);
+  });
+});
+
+describe('validasi ke list survei (Tab Data)', () => {
+  const customers = [
+    { id: '0025-12-000001044', nama: 'ZAENUDIN / BAGJA' },
+    { id: '0022-03-000000448', nama: 'WIHANTA' },
+    { id: '8109-14-000000506', nama: 'SUKAESIH' },
+  ];
+  it('ok bila ID ada & nama sama (abaikan [..], tanda baca, tambahan nama)', () => {
+    const out = checkResultsAgainstList([
+      { idPelanggan: '0025-12-000001044', namaPelanggan: 'ZAENUDIN / BAGJA [O]' },
+      { idPelanggan: ' 0022-03-000000448', namaPelanggan: 'WIHANTA FIT SBK' },
+      { idPelanggan: '8109-14-000000506', namaPelanggan: 'MAMAN HAJI' },
+      { idPelanggan: '0024-13-000002907', namaPelanggan: 'ODY JAYA TK' },
+    ], customers);
+    expect(out.map((r) => r.listStatus)).toEqual(['ok', 'ok', 'changed', 'missing']);
+  });
+  it('master kosong (gagal dimuat) → semua dianggap ok', () => {
+    expect(checkResultsAgainstList([{ idPelanggan: 'x' }], [])[0].listStatus).toBe('ok');
+  });
+  it('nama sangat pendek tidak dianggap cocok hanya karena termuat', () => {
+    expect(sameOutlet('AB', 'ABADI JAYA')).toBe(false);
+    expect(outletKey('Toko (Pak) Budi [OO]')).toBe('TOKOBUDI');
   });
 });
 

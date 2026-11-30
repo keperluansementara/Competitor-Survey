@@ -216,6 +216,43 @@ export const outboxAfterSync = (current, sentIds, errors = {}) =>
 /** Filter status survei: 'all' | 'belum' (belum ada status) | 'selesai' (terkirim atau di Outbox). */
 export const matchStatus = (status, filter) => filter === 'all' || (filter === 'belum' ? !status : !!status);
 
+// ---- Validasi hasil survei terhadap list outlet (Tab "Data" / master CSV) ----
+// Rumus kolom "Keterangan List Survei" di Tab "Report Hasil Survei" memakai aturan yang sama.
+export const LIST_NOTES = {
+  ok: 'Sesuai list survei',
+  missing: 'Tidak ada di list survei',
+  changed: 'Outlet berbeda dengan list survei',
+};
+
+/** Nama untuk dicocokkan: huruf besar, tanpa [..]/(..), hanya huruf & angka. */
+export const outletKey = (s) =>
+  String(s ?? '').toUpperCase().replace(/\[[^\]]*\]|\([^)]*\)/g, '').replace(/[^A-Z0-9]/g, '');
+
+/** Outlet sama bila nama ternormalisasi sama atau salah satu memuat yang lain (mis. "WIHANTA" ↔ "WIHANTA FIT SBK"). */
+export const sameOutlet = (a, b) => {
+  const x = outletKey(a);
+  const y = outletKey(b);
+  return x === y || (x.length >= 3 && y.includes(x)) || (y.length >= 3 && x.includes(y));
+};
+
+/**
+ * Tandai setiap hasil survei: listStatus 'ok' | 'missing' (ID tidak ada di list) | 'changed' (ID dipakai outlet lain).
+ * Master kosong (gagal dimuat) → semua dianggap 'ok' agar data tidak hilang dari tampilan.
+ */
+export const checkResultsAgainstList = (results, customers) => {
+  if (!customers.length) return results.map((r) => ({ ...r, listStatus: 'ok' }));
+  const namesById = new Map();
+  customers.forEach((c) => {
+    const id = String(c.id ?? '').trim();
+    namesById.set(id, [...(namesById.get(id) || []), c.nama]);
+  });
+  return results.map((r) => {
+    const names = namesById.get(String(r.idPelanggan ?? '').trim());
+    const listStatus = !names ? 'missing' : names.some((n) => sameOutlet(n, r.namaPelanggan)) ? 'ok' : 'changed';
+    return { ...r, listStatus };
+  });
+};
+
 /** Progres survei per kelompok (region / depo / kecamatan): [{ key, total, done, pct }], urut abjad. */
 export const progressBy = (customers, doneIds, keyOf) => {
   const m = new Map();
@@ -274,6 +311,7 @@ export const exportResultsCsv = (rows) => {
     'Jarak Validasi (m)': r.jarakMeter,
     'Status Lokasi': r.statusLokasi,
     'Alasan Lokasi': r.alasanLokasi,
+    'Keterangan List Survei': LIST_NOTES[r.listStatus ?? 'ok'],
     ...Object.fromEntries(
       PRODUCTS.flatMap((p) => [
         [`${p.key} (Qty Ball/Ctn)`, r.items?.[p.key]?.qty ?? ''],

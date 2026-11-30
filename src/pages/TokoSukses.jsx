@@ -1,8 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Check, Download } from 'lucide-react';
+import { Check, Download, X } from 'lucide-react';
 import { PRODUCTS } from '../config';
 import { exportResultsCsv, formatDistance, itemFilled } from '../lib';
-import { Empty, LocationBadge, PageTitle, ResultDetailModal, Segmented } from '../components/ui';
+import { Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, Segmented } from '../components/ui';
 import { filterByLocation, matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
 
 export default function TokoSukses({ results, search, canExport = false }) {
@@ -14,10 +14,12 @@ export default function TokoSukses({ results, search, canExport = false }) {
     () => sortByTime(results.filter((r) => filterByLocation(r, filter) && matchSearch(r, search)), sort),
     [results, filter, search, sort]
   );
+  const outOfList = rows.filter((r) => (r.listStatus ?? 'ok') !== 'ok').length;
 
   return (
     <div className="max-w-6xl mx-auto">
-      <PageTitle title="List Toko Tervalidasi" subtitle={`Total: ${rows.length} toko`}
+      <PageTitle title="List Toko Tervalidasi"
+        subtitle={`Total: ${rows.length - outOfList} toko${outOfList ? ` · ${outOfList} di luar list survei (tidak dihitung)` : ''}`}
         right={
           <div className="flex flex-wrap gap-2">
             <Segmented value={sort} onChange={setSort} options={SORT_OPTIONS} />
@@ -56,6 +58,7 @@ export default function TokoSukses({ results, search, canExport = false }) {
                         <LocationBadge status={r.statusLokasi} />
                       </div>
                       <div className="text-[11px] text-slate-400">{r.idPelanggan}</div>
+                      <ListBadge status={r.listStatus} className="mt-1" />
                     </td>
                     <td className="px-3 py-3.5 text-slate-600">{r.workplace || '-'}</td>
                     <td className="px-3 py-3.5 text-slate-600">{r.kecamatan}</td>
@@ -64,7 +67,9 @@ export default function TokoSukses({ results, search, canExport = false }) {
                     <td className={`px-3 py-3.5 font-bold ${r.statusLokasi === 'VALID' ? 'text-emerald-600' : 'text-rose-500'}`}>{formatDistance(r.jarakMeter)}</td>
                     <td className="px-3 py-3.5 text-slate-600">{filled}/{PRODUCTS.length}</td>
                     <td className="px-5 py-3.5">
-                      <span className="mx-auto w-7 h-7 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center"><Check size={15} /></span>
+                      {(r.listStatus ?? 'ok') === 'ok'
+                        ? <span className="mx-auto w-7 h-7 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center"><Check size={15} /></span>
+                        : <span title="Tidak dihitung" className="mx-auto w-7 h-7 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center"><X size={15} /></span>}
                     </td>
                   </tr>
                 );

@@ -10,7 +10,8 @@ export default function Dashboard({ customers, results }) {
   // Satu toko bisa disurvei ulang — pakai hasil terbaru per ID untuk progres & harga
   const latest = useMemo(() => {
     const m = new Map();
-    results.forEach((r) => m.set(r.idPelanggan, r));
+    // Hanya hasil yang sesuai list survei (Tab "Data") yang dihitung
+    results.forEach((r) => (r.listStatus ?? 'ok') === 'ok' && m.set(r.idPelanggan, r));
     return [...m.values()];
   }, [results]);
 
