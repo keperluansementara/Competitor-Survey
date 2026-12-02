@@ -35,7 +35,10 @@ export default function Gallery({ results, search }) {
             <div className="p-3">
               <div className="font-black text-xs text-slate-900 uppercase truncate">{r.namaPelanggan}</div>
               <ListBadge status={r.listStatus} className="mt-1" />
-              <div className="flex justify-between text-[11px] mt-1">
+              <div className="text-[11px] text-slate-600 font-semibold truncate mt-1" title={`${r.workplace || '-'} · ${r.kecamatan || '-'}`}>
+                {r.workplace || '-'} <span className="text-slate-300">·</span> {r.kecamatan || '-'}
+              </div>
+              <div className="flex justify-between gap-2 text-[11px] mt-0.5">
                 <span className="text-slate-500 truncate">By: {r.surveyor}</span>
                 <span className={`font-bold ${r.statusLokasi === 'VALID' ? 'text-emerald-600' : 'text-rose-500'}`}>{formatDistance(r.jarakMeter)}</span>
               </div>
