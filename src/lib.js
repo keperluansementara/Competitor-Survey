@@ -64,6 +64,13 @@ export const uuid = () =>
   (crypto.randomUUID && crypto.randomUUID()) || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 export const gmapsRoute = (lat, lng) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
 
+/** Rute Google Maps dari titik toko (master) ke titik aktual survei — untuk validasi jarak. Koordinat kosong → ''. */
+export const gmapsValidationRoute = (latMaster, lngMaster, latAktual, lngAktual) => {
+  const pts = [latMaster, lngMaster, latAktual, lngAktual].map(toNum);
+  if (pts.some((v) => v === null)) return '';
+  return `https://www.google.com/maps/dir/?api=1&origin=${pts[0]},${pts[1]}&destination=${pts[2]},${pts[3]}&travelmode=walking`;
+};
+
 /** Ambil ID file dari URL Google Drive lalu buat URL thumbnail. */
 export const driveThumb = (url, size = 600) => {
   const m = String(url || '').match(/\/d\/([\w-]+)/) || String(url || '').match(/[?&]id=([\w-]+)/);

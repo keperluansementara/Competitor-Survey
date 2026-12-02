@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  accountRegions, checkResultsAgainstList, csvSafe, outletKey, sameOutlet, driveThumb, findAccount, formatDistance, formatItem, haversine, itemFilled, matchCustomer, matchStatus,
+  accountRegions, checkResultsAgainstList, csvSafe, outletKey, sameOutlet, driveThumb, findAccount, formatDistance, formatItem, gmapsValidationRoute, haversine, itemFilled, matchCustomer, matchStatus,
   outboxAfterSync, progressBy, sameRegion, surveyorsForDepo, toNum,
 } from '../src/lib';
 import { tilesFor } from '../src/components/ui';
@@ -201,6 +201,12 @@ describe('utilitas lain', () => {
     expect(matchCustomer(c, 'cipondoh')).toBe(true);
     expect(matchCustomer(c, 'tangerang')).toBe(false);
     expect(matchCustomer(c, '')).toBe(true);
+  });
+  it('gmapsValidationRoute: rute titik toko → titik aktual; koordinat kosong → ""', () => {
+    expect(gmapsValidationRoute('-6.81', '107.14', -6.813710, '107,147184')).toBe(
+      'https://www.google.com/maps/dir/?api=1&origin=-6.81,107.14&destination=-6.81371,107.147184&travelmode=walking'
+    );
+    expect(gmapsValidationRoute('', '107.14', -6.8, 107.1)).toBe('');
   });
   it('toNum menerima koma desimal', () => {
     expect(toNum('-6,17')).toBe(-6.17);

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { BarChart3, Building2, CheckCircle2, ExternalLink, Filter, Image as ImageIcon, Navigation, Target, X } from 'lucide-react';
+import { BarChart3, Building2, CheckCircle2, ExternalLink, Filter, Image as ImageIcon, Navigation, Route, Target, X } from 'lucide-react';
 import { PRODUCTS } from '../config';
-import { driveThumb, formatDistance, formatItem, gmapsRoute, itemFilled, LIST_NOTES } from '../lib';
+import { driveThumb, formatDistance, formatItem, gmapsRoute, gmapsValidationRoute, itemFilled, LIST_NOTES } from '../lib';
 
 // ============================================================================
 // LOGO
@@ -278,6 +278,7 @@ export function ResultDetailModal({ row, onClose }) {
 
   if (!row) return null;
   const filled = PRODUCTS.filter((p) => itemFilled(row.items?.[p.key]));
+  const validationUrl = gmapsValidationRoute(row.latMaster, row.longMaster, row.latAktual, row.longAktual);
   return (
     <div className="fixed inset-0 z-[1000] bg-slate-900/60 flex items-end sm:items-center justify-center p-0 sm:p-6" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={`Detail survei ${row.namaPelanggan}`}
@@ -320,6 +321,13 @@ export function ResultDetailModal({ row, onClose }) {
                 </a>
               )}
             </div>
+            {validationUrl && (
+              <a href={validationUrl} target="_blank" rel="noreferrer"
+                title="Buka rute Google Maps dari titik toko (master) ke titik aktual survei"
+                className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-extrabold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 rounded-lg py-2">
+                <Route size={14} /> Validasi Survei: Titik Toko → Titik Aktual
+              </a>
+            )}
           </div>
           <div className="space-y-3">
             <div>
