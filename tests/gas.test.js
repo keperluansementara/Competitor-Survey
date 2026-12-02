@@ -171,3 +171,21 @@ describe('administrator: edit', () => {
     expect(gas.locateRow_(sheet, { ...ref, row: 99 }).ok).toBe(false);
   });
 });
+
+describe('administrator: arsip & pulihkan', () => {
+  it('forceTextCells_ menjaga ID & sel produk tetap teks (tanpa apostrof ganda)', () => {
+    const row = gas.buildRow_(validPayload(), 'F', 'T').map((v) => (typeof v === 'string' ? v.replace(/^'/, '') : v));
+    const out = gas.forceTextCells_(row);
+    expect(out[gas.HEADERS.indexOf('ID Pelanngan')]).toBe("'0008-08-000008961");
+    expect(out[gas.HEADERS.indexOf('TICTAC 1000 PERBALL')]).toBe("'10/5/100.000");
+    expect(out[gas.HEADERS.indexOf('SUKRO 1000 PERBALL')]).toBe('');
+    expect(gas.forceTextCells_(out)[gas.HEADERS.indexOf('ID Pelanngan')]).toBe("'0008-08-000008961");
+  });
+  it('rowToResult_ membaca baris (Report maupun Arsip) dengan nomor baris', () => {
+    const row = gas.buildRow_(validPayload(), 'F', 'T').map((v) => (typeof v === 'string' ? v.replace(/^'/, '') : v));
+    const o = gas.rowToResult_(row, 7);
+    expect(o.idPelanggan).toBe('0008-08-000008961');
+    expect(o.row).toBe(7);
+    expect({ ...o.items['TICTAC 1000 PERBALL'] }).toEqual({ qty: 10, pack: 5, harga: 100000 });
+  });
+});

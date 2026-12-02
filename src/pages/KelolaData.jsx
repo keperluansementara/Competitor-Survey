@@ -1,9 +1,9 @@
-import React, { useMemo, useState } from 'react';
-import { KeyRound, Pencil, ShieldCheck, Trash2, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Copy, ImageOff, KeyRound, Pencil, RotateCcw, ShieldCheck, Trash2, X } from 'lucide-react';
 import { PRODUCTS } from '../config';
-import { adminRef, adminRequest } from '../lib';
-import { Empty, ListBadge, LocationBadge, PageTitle, Segmented } from '../components/ui';
-import { matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
+import { adminRef, adminRequest, driveThumb } from '../lib';
+import { Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, Segmented } from '../components/ui';
+import { duplicatesOnly, idCounts, matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
 
 const PAGE_SIZE = 50;
 const STATUS_OPTIONS = ['VALID', 'DI LUAR RADIUS'];
@@ -15,6 +15,7 @@ const TEXT_FIELDS = [
 ];
 const ITEM_GRID = 'grid grid-cols-[1fr_1fr_1.6fr] gap-2';
 const inputCls = 'w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+const STICKY = 'sticky right-0 bg-white shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)]';
 
 // Kunci Admin hanya disimpan di memori tab ini (hilang saat halaman dimuat ulang) — tidak di localStorage.
 let sessionKey = '';
@@ -46,32 +47,57 @@ export const diffChanges = (row, form) => {
 
 const changeCount = ({ items, ...fields }) => Object.keys(fields).length + Object.keys(items || {}).length;
 
+// Filter status yang tepat (data impor lama tidak punya status → "TANPA STATUS", bukan "LUAR RADIUS")
+const STATUS_FILTERS = [['all', 'SEMUA'], ['valid', 'VALID'], ['luar', 'LUAR RADIUS'], ['lain', 'TANPA STATUS']];
+export const matchStatusFilter = (r, f) =>
+  f === 'all' || (f === 'valid' ? r.statusLokasi === 'VALID'
+    : f === 'luar' ? r.statusLokasi === 'DI LUAR RADIUS'
+      : !STATUS_OPTIONS.includes(r.statusLokasi));
+
 export default function KelolaData({ results, search, onChanged, showToast }) {
   const [adminKey, setAdminKey] = useState(sessionKey);
+  const [view, setView] = useState('aktif'); // aktif | arsip
   const [sort, setSort] = useState('newest');
+  const [status, setStatus] = useState('all');
+  const [dupOnly, setDupOnly] = useState(false);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const closeDetail = useCallback(() => setDetail(null), []);
 
-  const rows = useMemo(() => sortByTime(results.filter((r) => matchSearch(r, search)), sort), [results, search, sort]);
+  const counts = useMemo(() => idCounts(results), [results]);
+  const dupIds = useMemo(() => [...counts.values()].filter((n) => n > 1).length, [counts]);
+  const rows = useMemo(() => {
+    const base = results.filter((r) => matchStatusFilter(r, status) && matchSearch(r, search));
+    return dupOnly ? duplicatesOnly(base, counts, sort) : sortByTime(base, sort);
+  }, [results, status, search, sort, dupOnly, counts]);
 
-  const lock = (msg) => {
+  const lock = useCallback((msg) => {
     sessionKey = '';
     setAdminKey('');
     if (msg) showToast(msg, 'warn');
-  };
-  // Jalankan aksi admin; kunci ditolak server → kembali ke layar kunci
-  const run = async (type, body, okMsg) => {
+  }, [showToast]);
+  // Jalankan aksi admin; kunci ditolak server → kembali ke layar kunci. Mengembalikan JSON atau null.
+  const run = useCallback(async (type, body, okMsg) => {
     try {
-      await adminRequest(type, adminKey, body);
-      showToast(okMsg, 'success');
-      onChanged(); // muat ulang data di latar belakang; dialog langsung ditutup
-      return true;
+      const json = await adminRequest(type, adminKey, body);
+      if (okMsg) showToast(okMsg, 'success');
+      return json;
     } catch (err) {
       if (err.auth === false) lock(err.message);
       else showToast(err.message, 'warn');
-      return false;
+      return null;
     }
+  }, [adminKey, lock, showToast]);
+  const mutate = async (type, body, okMsg) => {
+    const ok = await run(type, body, okMsg);
+    if (ok) onChanged(); // muat ulang data di latar belakang; dialog langsung ditutup
+    return !!ok;
+  };
+  const resetPaging = (fn) => (v) => {
+    fn(v);
+    setLimit(PAGE_SIZE);
   };
 
   if (!adminKey) {
@@ -81,75 +107,204 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
   return (
     <div className="max-w-6xl mx-auto">
       <PageTitle icon={ShieldCheck} title="Kelola Data Survei"
-        subtitle={`Administrator · ${rows.length} data · hapus = dipindah ke Tab "Arsip Hapus"`}
+        subtitle={view === 'aktif'
+          ? `Administrator · ${rows.length} data${dupIds ? ` · ${dupIds} ID pelanggan ganda` : ''}`
+          : 'Administrator · data yang dihapus (Tab "Arsip Hapus")'}
         right={
           <div className="flex flex-wrap gap-2">
-            <Segmented value={sort} onChange={setSort} options={SORT_OPTIONS} />
+            <Segmented value={view} onChange={setView} options={[['aktif', 'DATA AKTIF'], ['arsip', 'ARSIP HAPUS']]} />
             <button onClick={() => lock()} className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50">
               <KeyRound size={14} /> KUNCI
             </button>
           </div>
         } />
-      {!rows.length ? <Empty /> : (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-          <table className="w-full text-sm min-w-[860px]">
-            <thead>
-              <tr className="text-[10px] font-extrabold tracking-widest text-slate-400 uppercase text-left border-b">
-                <th className="px-5 py-4">Nama Toko</th>
-                <th className="px-3 py-4">Depo</th>
-                <th className="px-3 py-4">Surveyor</th>
-                <th className="px-3 py-4">Waktu Survei</th>
-                <th className="px-3 py-4">Status</th>
-                <th className="px-5 py-4 text-right sticky right-0 bg-white shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)]">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.slice(0, limit).map((r, i) => (
-                <tr key={r.submissionId || `${r.row}|${r.idPelanggan}|${i}`} className="hover:bg-slate-50">
-                  <td className="px-5 py-3">
-                    <div className="font-bold text-slate-900 uppercase">{r.namaPelanggan}</div>
-                    <div className="text-[11px] text-slate-400">{r.idPelanggan}</div>
-                    <ListBadge status={r.listStatus} className="mt-1" />
-                  </td>
-                  <td className="px-3 py-3 text-slate-600">{r.workplace || '-'}</td>
-                  <td className="px-3 py-3 text-slate-700 font-semibold">{r.surveyor}</td>
-                  <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.tglSurvei}</td>
-                  <td className="px-3 py-3"><LocationBadge status={r.statusLokasi} /></td>
-                  <td className="px-5 py-3 sticky right-0 bg-white shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)]">
-                    <div className="flex justify-end gap-2">
-                      <button onClick={() => setEditing(r)} aria-label={`Edit ${r.namaPelanggan}`}
-                        className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100">
-                        <Pencil size={13} /> Edit
-                      </button>
-                      <button onClick={() => setDeleting(r)} aria-label={`Hapus ${r.namaPelanggan}`}
-                        className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100">
-                        <Trash2 size={13} /> Hapus
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {rows.length > limit && (
-            <button onClick={() => setLimit((n) => n + PAGE_SIZE)} className="w-full py-3 text-xs font-extrabold tracking-wider text-blue-600 hover:bg-blue-50 border-t">
-              TAMPILKAN {Math.min(PAGE_SIZE, rows.length - limit)} LAGI ({rows.length - limit} tersisa)
+
+      {view === 'arsip' ? (
+        <ArchiveView search={search} run={run} onRestored={onChanged} onDetail={setDetail} />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2 mb-4">
+            <Segmented value={sort} onChange={setSort} options={SORT_OPTIONS} />
+            <Segmented value={status} onChange={resetPaging(setStatus)} options={STATUS_FILTERS} />
+            <button onClick={() => resetPaging(setDupOnly)(!dupOnly)} aria-pressed={dupOnly}
+              title="Tampilkan hanya ID Pelanggan yang disurvei lebih dari sekali, dikelompokkan per ID"
+              className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider px-3 py-2 rounded-xl border ${
+                dupOnly ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
+              <Copy size={14} /> ID GANDA ({dupIds})
             </button>
+          </div>
+          {!rows.length ? <Empty text={dupOnly ? 'Tidak ada ID pelanggan ganda.' : undefined} /> : (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+              <table className="w-full text-sm min-w-[900px]">
+                <thead>
+                  <tr className="text-[10px] font-extrabold tracking-widest text-slate-400 uppercase text-left border-b">
+                    <th className="pl-5 pr-2 py-4">Foto</th>
+                    <th className="px-3 py-4">Nama Toko</th>
+                    <th className="px-3 py-4">Depo</th>
+                    <th className="px-3 py-4">Surveyor</th>
+                    <th className="px-3 py-4">Waktu Survei</th>
+                    <th className="px-3 py-4">Status</th>
+                    <th className={`px-5 py-4 text-right ${STICKY}`}>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {rows.slice(0, limit).map((r, i) => {
+                    const n = counts.get(String(r.idPelanggan ?? '').trim()) || 0;
+                    return (
+                      <tr key={r.submissionId || `${r.row}|${r.idPelanggan}|${i}`} className="hover:bg-slate-50">
+                        <td className="pl-5 pr-2 py-2"><Thumb row={r} onClick={() => setDetail(r)} /></td>
+                        <td className="px-3 py-3">
+                          <div className="font-bold text-slate-900 uppercase">{r.namaPelanggan}</div>
+                          <div className="text-[11px] text-slate-400">{r.idPelanggan}</div>
+                          {(n > 1 || (r.listStatus && r.listStatus !== 'ok')) && (
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {n > 1 && <DupBadge count={n} />}
+                              <ListBadge status={r.listStatus} />
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-slate-600">{r.workplace || '-'}</td>
+                        <td className="px-3 py-3 text-slate-700 font-semibold">{r.surveyor}</td>
+                        <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.tglSurvei}</td>
+                        <td className="px-3 py-3"><LocationBadge status={r.statusLokasi} /></td>
+                        <td className={`px-5 py-3 ${STICKY}`}>
+                          <div className="flex justify-end gap-2">
+                            <button onClick={() => setEditing(r)} aria-label={`Edit ${r.namaPelanggan}`}
+                              className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100">
+                              <Pencil size={13} /> Edit
+                            </button>
+                            <button onClick={() => setDeleting(r)} aria-label={`Hapus ${r.namaPelanggan}`}
+                              className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100">
+                              <Trash2 size={13} /> Hapus
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {rows.length > limit && (
+                <button onClick={() => setLimit((n) => n + PAGE_SIZE)} className="w-full py-3 text-xs font-extrabold tracking-wider text-blue-600 hover:bg-blue-50 border-t">
+                  TAMPILKAN {Math.min(PAGE_SIZE, rows.length - limit)} LAGI ({rows.length - limit} tersisa)
+                </button>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
       {editing && (
         <EditModal row={editing} onClose={() => setEditing(null)}
           onSave={async (changes, alasan) => {
-            if (await run('admin_update', { ref: adminRef(editing), changes, alasan }, 'Perubahan tersimpan')) setEditing(null);
+            if (await mutate('admin_update', { ref: adminRef(editing), changes, alasan }, 'Perubahan tersimpan')) setEditing(null);
           }} />
       )}
       {deleting && (
         <DeleteModal row={deleting} onClose={() => setDeleting(null)}
           onConfirm={async (alasan) => {
-            if (await run('admin_delete', { ref: adminRef(deleting), alasan }, 'Data dihapus (dipindah ke Arsip Hapus)')) setDeleting(null);
+            if (await mutate('admin_delete', { ref: adminRef(deleting), alasan }, 'Data dihapus (dipindah ke Arsip Hapus)')) setDeleting(null);
           }} />
       )}
+      <ResultDetailModal row={detail} onClose={closeDetail} />
+    </div>
+  );
+}
+
+/** Foto kecil (48×48) — klik untuk membuka detail survei. */
+function Thumb({ row, onClick }) {
+  return row.foto ? (
+    <button onClick={onClick} aria-label={`Lihat detail ${row.namaPelanggan}`}
+      className="block w-12 h-12 rounded-lg overflow-hidden bg-slate-100 ring-1 ring-slate-200 hover:ring-2 hover:ring-blue-400">
+      <img src={driveThumb(row.foto, 120)} alt="" loading="lazy" className="w-full h-full object-cover" />
+    </button>
+  ) : (
+    <button onClick={onClick} aria-label={`Lihat detail ${row.namaPelanggan}`} title="Tanpa foto"
+      className="w-12 h-12 rounded-lg bg-slate-50 ring-1 ring-slate-200 text-slate-300 flex items-center justify-center hover:ring-2 hover:ring-blue-400">
+      <ImageOff size={16} />
+    </button>
+  );
+}
+
+function DupBadge({ count }) {
+  return (
+    <span title="ID Pelanggan ini disurvei lebih dari sekali"
+      className="inline-block text-[10px] font-extrabold tracking-wide px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300">
+      ID GANDA ×{count}
+    </span>
+  );
+}
+
+/** Isi Tab "Arsip Hapus" + tombol Pulihkan (kembali ke Report Hasil Survei). */
+function ArchiveView({ search, run, onRestored, onDetail }) {
+  const [rows, setRows] = useState(null);
+  const [busyRow, setBusyRow] = useState(0);
+  const load = useCallback(async () => {
+    const json = await run('admin_archive', {});
+    setRows(json ? json.data || [] : []);
+  }, [run]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const shown = useMemo(
+    () => (rows || []).filter((r) => matchSearch(r, search))
+      .sort((a, b) => String(b.dihapusPada).localeCompare(String(a.dihapusPada))),
+    [rows, search]
+  );
+  const restore = async (r) => {
+    if (!window.confirm(`Kembalikan survei "${r.namaPelanggan}" (${r.idPelanggan}) ke Report Hasil Survei?`)) return;
+    setBusyRow(r.archiveRow);
+    const ok = await run('admin_restore',
+      { ref: { archiveRow: r.archiveRow, idPelanggan: r.idPelanggan, tglSurvei: r.tglSurvei } },
+      'Data dikembalikan ke Report Hasil Survei');
+    setBusyRow(0);
+    if (ok) {
+      onRestored();
+      load(); // nomor baris arsip bergeser setelah dipulihkan
+    }
+  };
+
+  if (rows === null) return <div className="text-center text-slate-400 py-16">Memuat arsip…</div>;
+  if (!shown.length) return <Empty text="Arsip kosong — belum ada data yang dihapus." />;
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+      <table className="w-full text-sm min-w-[900px]">
+        <thead>
+          <tr className="text-[10px] font-extrabold tracking-widest text-slate-400 uppercase text-left border-b">
+            <th className="pl-5 pr-2 py-4">Foto</th>
+            <th className="px-3 py-4">Nama Toko</th>
+            <th className="px-3 py-4">Depo</th>
+            <th className="px-3 py-4">Waktu Survei</th>
+            <th className="px-3 py-4">Dihapus</th>
+            <th className={`px-5 py-4 text-right ${STICKY}`}>Aksi</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {shown.map((r) => (
+            <tr key={r.archiveRow} className="hover:bg-slate-50">
+              <td className="pl-5 pr-2 py-2"><Thumb row={r} onClick={() => onDetail(r)} /></td>
+              <td className="px-3 py-3">
+                <div className="font-bold text-slate-900 uppercase">{r.namaPelanggan}</div>
+                <div className="text-[11px] text-slate-400">{r.idPelanggan} · {r.surveyor}</div>
+              </td>
+              <td className="px-3 py-3 text-slate-600">{r.workplace || '-'}</td>
+              <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.tglSurvei}</td>
+              <td className="px-3 py-3 text-slate-600">
+                <div className="whitespace-nowrap">{r.dihapusPada}</div>
+                {r.alasanHapus && <div className="text-[11px] text-slate-400">{r.alasanHapus}</div>}
+              </td>
+              <td className={`px-5 py-3 ${STICKY}`}>
+                <div className="flex justify-end">
+                  <button onClick={() => restore(r)} disabled={!!busyRow} aria-label={`Pulihkan ${r.namaPelanggan}`}
+                    className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
+                    <RotateCcw size={13} /> {busyRow === r.archiveRow ? 'Memulihkan…' : 'Pulihkan'}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -311,7 +466,7 @@ function DeleteModal({ row, onClose, onConfirm }) {
         <div className="text-slate-500">{row.tglSurvei} · oleh {row.surveyor} · {row.workplace || '-'}</div>
       </div>
       <div className="text-sm bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-3 py-2">
-        Baris akan dipindah dari "Report Hasil Survei" ke Tab "Arsip Hapus" (bisa dikembalikan manual). Toko ini kembali berstatus belum tersurvei bila tidak ada survei lain.
+        Baris dipindah ke Tab "Arsip Hapus" dan bisa dikembalikan lewat tombol <b>ARSIP HAPUS → Pulihkan</b>. Toko ini kembali berstatus belum tersurvei bila tidak ada survei lain.
       </div>
       <Field label="Alasan hapus (dicatat)">
         <input value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="mis. survei ganda / data uji" className={inputCls} />

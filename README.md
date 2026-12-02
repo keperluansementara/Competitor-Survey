@@ -33,4 +33,5 @@ Akun dengan `superuser: true` di `PINS` (saat ini `admin-shp`) mendapat tab **Ke
 - Atur kuncinya sekali di Apps Script: **Project Settings → Script Properties → Add property**, `ADMIN_KEY` = kunci rahasia. Tanpa properti ini semua aksi admin ditolak.
 - Salah kunci 5 kali → aksi admin terkunci 15 menit.
 - Yang bisa diedit: Nama Surveyor, Status Lokasi, Alasan Lokasi, Promosi, Catatan, dan Qty/Harga produk. Identitas toko, koordinat, foto, dan TTD tidak bisa diedit.
-- Hapus = baris dipindah ke Tab **Arsip Hapus** (bisa dikembalikan manual). Setiap edit/hapus dicatat di Tab **Log Admin**.
+- Hapus = baris dipindah ke Tab **Arsip Hapus**. Untuk mengembalikan: Kelola Data → **ARSIP HAPUS** → **Pulihkan**. Setiap edit/hapus/pulihkan dicatat di Tab **Log Admin**.
+- Filter: status (Valid / Luar Radius / Tanpa Status) dan **ID GANDA**, yang menampilkan ID Pelanggan yang disurvei lebih dari sekali, dikelompokkan per ID.

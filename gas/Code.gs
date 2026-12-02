@@ -227,6 +227,8 @@ function handleAdmin_(data) {
   var denied = checkAdminKey_(data.adminKey);
   if (denied) return jsonOut_({ status: 'error', message: denied, auth: false });
   if (data.type === 'admin_check') return jsonOut_({ status: 'success', message: 'Kunci admin valid' });
+  if (data.type === 'admin_archive') return jsonOut_({ status: 'success', data: readArchive_() });
+  if (data.type === 'admin_restore') return withLock_(function () { return restoreFromArchive_(data.ref || {}); });
   if (data.type !== 'admin_update' && data.type !== 'admin_delete') {
     return jsonOut_({ status: 'error', message: 'Aksi admin tidak dikenal' });
   }
@@ -332,12 +334,51 @@ function archiveRow_(row, alasan) {
     sheet.getRange(1, 1, 1, HEADERS.length + 2).setValues([HEADERS.concat(['Dihapus Pada', 'Alasan Hapus'])]).setFontWeight('bold');
     sheet.setFrozenRows(1);
   }
-  // ID & sel produk dipaksa teks: tanpa apostrof Sheets bisa mengubahnya jadi angka/tanggal
-  var copy = row.map(function (v, i) {
+  sheet.appendRow(forceTextCells_(row).concat([now_(), text_(alasan)]));
+}
+
+/** ID & sel produk dipaksa teks: tanpa apostrof Sheets bisa mengubahnya jadi angka/tanggal saat appendRow. */
+function forceTextCells_(row) {
+  return row.map(function (v, i) {
     var isText = i === HEADERS.indexOf('ID Pelanngan') || (i >= PRODUCT_START && i < PRODUCT_START + PRODUCTS.length);
-    return isText && v !== '' ? "'" + String(v) : v;
+    return isText && v !== '' ? "'" + String(v).replace(/^'/, '') : v;
   });
-  sheet.appendRow(copy.concat([now_(), text_(alasan)]));
+}
+
+/** Isi Tab "Arsip Hapus" → [{...hasil survei, archiveRow, dihapusPada, alasanHapus}]. */
+function readArchive_() {
+  var sheet = openSpreadsheet_().getSheetByName(ARCHIVE_SHEET);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, HEADERS.length + 2).getValues();
+  return values.map(function (r, i) {
+    var o = rowToResult_(r.slice(0, HEADERS.length), null);
+    o.archiveRow = i + 2;
+    o.dihapusPada = fmtCell_(r[HEADERS.length]);
+    o.alasanHapus = r[HEADERS.length + 1];
+    return o;
+  }).filter(function (o) { return o.idPelanggan !== '' || o.namaPelanggan !== ''; });
+}
+
+/** Kembalikan 1 baris dari "Arsip Hapus" ke "Report Hasil Survei" (dicek ulang ID & waktu agar tidak salah baris). */
+function restoreFromArchive_(ref) {
+  var archive = openSpreadsheet_().getSheetByName(ARCHIVE_SHEET);
+  var index = Number(ref.archiveRow);
+  if (!archive || !(index >= 2 && index <= archive.getLastRow())) {
+    return jsonOut_({ status: 'error', message: 'Data arsip tidak ditemukan. Muat ulang arsip.' });
+  }
+  var row = archive.getRange(index, 1, 1, HEADERS.length).getValues()[0];
+  var sameId = String(row[HEADERS.indexOf('ID Pelanngan')]).trim() === String(ref.idPelanggan || '').trim();
+  var sameTime = fmtCell_(row[HEADERS.indexOf('Tgl Survei')]) === String(ref.tglSurvei || '');
+  if (!sameId || !sameTime) return jsonOut_({ status: 'error', message: 'Arsip sudah berubah. Muat ulang arsip lalu coba lagi.' });
+  var sheet = getSheet_();
+  var subId = row[HEADERS.indexOf('Submission ID')];
+  if (subId && isDuplicate_(sheet, subId)) {
+    return jsonOut_({ status: 'error', message: 'Data ini sudah ada di Report Hasil Survei.' });
+  }
+  sheet.appendRow(forceTextCells_(row));
+  archive.deleteRow(index);
+  logAdmin_('PULIHKAN', row, null, ref.alasan);
+  return jsonOut_({ status: 'success', message: 'Data dikembalikan ke Report Hasil Survei' });
 }
 
 /** cells: null untuk HAPUS, atau [{col, value}] untuk EDIT. */
@@ -414,45 +455,47 @@ function readResults_() {
   var lastRow = sheet.getLastRow();
   if (lastRow < 2) return [];
   var values = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
+  return values
+    .map(function (r, i) { return rowToResult_(r, i + 2); }) // nomor baris sheet, untuk edit/hapus admin
+    .filter(function (o) { return o.idPelanggan !== '' || o.namaPelanggan !== ''; });
+}
+
+/** 1 baris sheet (urutan HEADERS) → objek hasil survei. Dipakai Tab Report & Tab Arsip Hapus. */
+function rowToResult_(r, rowNumber) {
   var col = function (name) { return HEADERS.indexOf(name); };
   var fmt = function (v) {
     return v instanceof Date ? Utilities.formatDate(v, TIMEZONE, 'yyyy-MM-dd HH:mm:ss') : v;
   };
-  return values
-    .map(function (r, i) { r.rowNumber = i + 2; return r; }) // nomor baris sheet, untuk edit/hapus admin
-    .filter(function (r) { return r[col('ID Pelanngan')] !== '' || r[col('Nama Pelanggan')] !== ''; })
-    .map(function (r) {
-      var items = {};
-      PRODUCTS.forEach(function (p, i) { items[p] = parseItem_(r[PRODUCT_START + i]); }); // kolom R dst.
-      return {
-        tglSurvei: fmt(r[col('Tgl Survei')]),
-        surveyor: r[col('Nama Surveyor')],
-        region: r[col('Region')],
-        workplace: r[col('Workplace')],
-        idPelanggan: String(r[col('ID Pelanngan')]),
-        namaPelanggan: r[col('Nama Pelanggan')],
-        channel: r[col('Channel')],
-        alamat: r[col('Alamat')],
-        kecamatan: r[col('Kecamatan')],
-        kelurahan: r[col('Kelurahan')],
-        latMaster: r[col('Lat Awal (Master)')],
-        longMaster: r[col('Long Awal (Master)')],
-        latAktual: r[col('Lat Akhir (Aktual)')],
-        longAktual: r[col('Long Akhir (Aktual)')],
-        jarakMeter: r[col('Jarak Validasi')],
-        items: items,
-        statusLokasi: r[col('Status Lokasi')],
-        alasanLokasi: r[col('Alasan Lokasi')],
-        akurasiGps: r[col('Akurasi GPS (m)')],
-        promosi: r[col('Keterangan Promosi Kompetitor')],
-        catatan: r[col('Catatan')],
-        foto: r[col('Foto Bukti')],
-        ttd: r[col('TTD')],
-        timestamp: fmt(r[col('Timestamp Server')]),
-        submissionId: r[col('Submission ID')],
-        row: r.rowNumber
-      };
-    });
+  var items = {};
+  PRODUCTS.forEach(function (p, i) { items[p] = parseItem_(r[PRODUCT_START + i]); }); // kolom R dst.
+  return {
+    tglSurvei: fmt(r[col('Tgl Survei')]),
+    surveyor: r[col('Nama Surveyor')],
+    region: r[col('Region')],
+    workplace: r[col('Workplace')],
+    idPelanggan: String(r[col('ID Pelanngan')]),
+    namaPelanggan: r[col('Nama Pelanggan')],
+    channel: r[col('Channel')],
+    alamat: r[col('Alamat')],
+    kecamatan: r[col('Kecamatan')],
+    kelurahan: r[col('Kelurahan')],
+    latMaster: r[col('Lat Awal (Master)')],
+    longMaster: r[col('Long Awal (Master)')],
+    latAktual: r[col('Lat Akhir (Aktual)')],
+    longAktual: r[col('Long Akhir (Aktual)')],
+    jarakMeter: r[col('Jarak Validasi')],
+    items: items,
+    statusLokasi: r[col('Status Lokasi')],
+    alasanLokasi: r[col('Alasan Lokasi')],
+    akurasiGps: r[col('Akurasi GPS (m)')],
+    promosi: r[col('Keterangan Promosi Kompetitor')],
+    catatan: r[col('Catatan')],
+    foto: r[col('Foto Bukti')],
+    ttd: r[col('TTD')],
+    timestamp: fmt(r[col('Timestamp Server')]),
+    submissionId: r[col('Submission ID')],
+    row: rowNumber
+  };
 }
 
 /** Tab "Surveyor" → [{nama, workplace}] untuk dropdown. Tab belum ada → [] (form memakai input teks). */
