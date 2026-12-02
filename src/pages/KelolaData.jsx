@@ -105,7 +105,7 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
   }
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="w-full">
       <PageTitle icon={ShieldCheck} title="Kelola Data Survei"
         subtitle={view === 'aktif'
           ? `Administrator · ${rows.length} data${dupIds ? ` · ${dupIds} ID pelanggan ganda` : ''}`
@@ -135,11 +135,12 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
           </div>
           {!rows.length ? <Empty text={dupOnly ? 'Tidak ada ID pelanggan ganda.' : undefined} /> : (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-              <table className="w-full text-sm min-w-[900px]">
+              <table className="w-full text-sm min-w-[1000px]">
                 <thead>
                   <tr className="text-[10px] font-extrabold tracking-widest text-slate-400 uppercase text-left border-b">
                     <th className="pl-5 pr-2 py-4">Foto</th>
                     <th className="px-3 py-4">Nama Toko</th>
+                    <th className="px-3 py-4">Channel</th>
                     <th className="px-3 py-4">Depo</th>
                     <th className="px-3 py-4">Surveyor</th>
                     <th className="px-3 py-4">Waktu Survei</th>
@@ -163,6 +164,7 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
                             </div>
                           )}
                         </td>
+                        <td className="px-3 py-3"><ChannelBadge channel={r.channel} /></td>
                         <td className="px-3 py-3 text-slate-600">{r.workplace || '-'}</td>
                         <td className="px-3 py-3 text-slate-700 font-semibold">{r.surveyor}</td>
                         <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.tglSurvei}</td>
@@ -225,6 +227,12 @@ function Thumb({ row, onClick }) {
   );
 }
 
+function ChannelBadge({ channel }) {
+  return channel ? (
+    <span className="inline-block text-[10px] font-extrabold tracking-wide px-2 py-0.5 rounded-md bg-violet-100 text-violet-700 whitespace-nowrap">{channel}</span>
+  ) : <span className="text-slate-400">-</span>;
+}
+
 function DupBadge({ count }) {
   return (
     <span title="ID Pelanggan ini disurvei lebih dari sekali"
@@ -268,11 +276,12 @@ function ArchiveView({ search, run, onRestored, onDetail }) {
   if (!shown.length) return <Empty text="Arsip kosong — belum ada data yang dihapus." />;
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-      <table className="w-full text-sm min-w-[900px]">
+      <table className="w-full text-sm min-w-[1000px]">
         <thead>
           <tr className="text-[10px] font-extrabold tracking-widest text-slate-400 uppercase text-left border-b">
             <th className="pl-5 pr-2 py-4">Foto</th>
             <th className="px-3 py-4">Nama Toko</th>
+            <th className="px-3 py-4">Channel</th>
             <th className="px-3 py-4">Depo</th>
             <th className="px-3 py-4">Waktu Survei</th>
             <th className="px-3 py-4">Dihapus</th>
@@ -287,6 +296,7 @@ function ArchiveView({ search, run, onRestored, onDetail }) {
                 <div className="font-bold text-slate-900 uppercase">{r.namaPelanggan}</div>
                 <div className="text-[11px] text-slate-400">{r.idPelanggan} · {r.surveyor}</div>
               </td>
+              <td className="px-3 py-3"><ChannelBadge channel={r.channel} /></td>
               <td className="px-3 py-3 text-slate-600">{r.workplace || '-'}</td>
               <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.tglSurvei}</td>
               <td className="px-3 py-3 text-slate-600">

@@ -17,7 +17,7 @@ export default function TokoSukses({ results, search, canExport = false }) {
   const outOfList = rows.filter((r) => (r.listStatus ?? 'ok') !== 'ok').length;
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="w-full">
       <PageTitle title="List Toko Tervalidasi"
         subtitle={`Total: ${rows.length - outOfList} toko${outOfList ? ` · ${outOfList} di luar list survei (tidak dihitung)` : ''}`}
         right={

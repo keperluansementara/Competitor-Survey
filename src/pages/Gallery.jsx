@@ -14,7 +14,7 @@ export default function Gallery({ results, search }) {
   );
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="w-full">
       <PageTitle title="Data Gallery" subtitle={`Total: ${rows.length} foto`}
         right={
           <div className="flex flex-wrap gap-2">
@@ -23,7 +23,7 @@ export default function Gallery({ results, search }) {
           </div>
         } />
       {!rows.length && <Empty />}
-      <div className="grid gap-4 grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+      <div className="grid gap-4 grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[1800px]:grid-cols-6">
         {rows.map((r, i) => (
           <button key={r.submissionId || `${r.tglSurvei}|${r.idPelanggan}|${i}`} onClick={() => setDetail(r)}
             className="text-left bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hover:shadow-md transition">

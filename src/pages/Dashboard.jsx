@@ -75,7 +75,7 @@ export default function Dashboard({ customers, results }) {
   }, [results]);
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
+    <div className="w-full space-y-6">
       <PageTitle icon={BarChart3} title="Dashboard Overview" subtitle="Ringkasan progres survei kompetitor" />
 
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
