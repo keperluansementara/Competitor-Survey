@@ -24,3 +24,13 @@ akun dengan `region: ''` (mis. `admin-shp`) melihat semua region dan mendapat pi
 Menambah region: isi outlet region baru di master, lalu tambahkan PIN-nya di `PINS`, commit & push.
 
 Dokumentasi audit & roadmap ada di folder [`docs/`](docs/).
+
+## Administrator (Kelola Data)
+
+Akun dengan `superuser: true` di `PINS` (saat ini `admin-shp`) mendapat tab **Kelola Data** untuk mengedit dan menghapus hasil survei.
+
+- Edit dan hapus dicek di server dengan **Kunci Admin**, terpisah dari PIN. PIN hanya membatasi menu di browser.
+- Atur kuncinya sekali di Apps Script: **Project Settings → Script Properties → Add property**, `ADMIN_KEY` = kunci rahasia. Tanpa properti ini semua aksi admin ditolak.
+- Salah kunci 5 kali → aksi admin terkunci 15 menit.
+- Yang bisa diedit: Nama Surveyor, Status Lokasi, Alasan Lokasi, Promosi, Catatan, dan Qty/Harga produk. Identitas toko, koordinat, foto, dan TTD tidak bisa diedit.
+- Hapus = baris dipindah ke Tab **Arsip Hapus** (bisa dikembalikan manual). Setiap edit/hapus dicatat di Tab **Log Admin**.

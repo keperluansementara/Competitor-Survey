@@ -121,3 +121,53 @@ describe('buildRow_', () => {
     Object.values(gas.LEGACY_PRODUCT_KEYS).forEach((k) => expect(gas.PRODUCTS).toContain(k));
   });
 });
+
+describe('administrator: kunci admin', () => {
+  const props = {};
+  const cache = {};
+  gas.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null }) };
+  gas.CacheService = { getScriptCache: () => ({ get: (k) => cache[k] ?? null, put: (k, v) => (cache[k] = v) }) };
+  gas.Utilities.DigestAlgorithm = { SHA_256: 'sha256' };
+  gas.Utilities.Charset = { UTF_8: 'utf8' };
+  gas.Utilities.computeDigest = (_a, s) => [...Buffer.from(String(s))].concat(new Array(32).fill(0)).slice(0, 32);
+
+  it('menolak semua aksi bila ADMIN_KEY belum diatur', () => {
+    expect(gas.checkAdminKey_('apa saja')).toMatch(/belum diatur/);
+  });
+  it('menerima kunci benar, menolak kunci salah, terkunci setelah 5x salah', () => {
+    props.ADMIN_KEY = 'rahasia-uji';
+    expect(gas.checkAdminKey_('rahasia-uji')).toBe('');
+    expect(gas.checkAdminKey_('salah')).toMatch(/salah/);
+    expect(gas.checkAdminKey_('')).toMatch(/salah/);
+    for (let i = 0; i < 3; i++) gas.checkAdminKey_('salah');
+    expect(gas.checkAdminKey_('rahasia-uji')).toMatch(/Terlalu banyak/);
+  });
+});
+
+describe('administrator: edit', () => {
+  it('hanya field yang diizinkan & kolom produk yang ditulis (produk tetap teks)', () => {
+    const cells = JSON.parse(JSON.stringify(gas.adminCellChanges_({
+      catatan: '=HYPERLINK("x")', statusLokasi: 'VALID', items: { 'TICTAC 1000 PERBALL': { qty: 2, pack: 1, harga: 50000 } },
+      idPelanggan: 'X', foto: 'y', // tidak boleh diedit → diabaikan
+    })));
+    const byName = Object.fromEntries(cells.map((c) => [gas.HEADERS[c.col], c.value]));
+    expect(byName).toEqual({ Catatan: `'=HYPERLINK("x")`, 'Status Lokasi': 'VALID', 'TICTAC 1000 PERBALL': "'2/1/50.000" });
+  });
+  it('validasi perubahan', () => {
+    expect(gas.validateAdminChanges_({ statusLokasi: 'VALID', surveyor: 'Uyo' })).toBe('');
+    expect(gas.validateAdminChanges_({ statusLokasi: 'NGAWUR' })).toMatch(/Status Lokasi/);
+    expect(gas.validateAdminChanges_({ surveyor: '  ' })).toMatch(/Surveyor/);
+    expect(gas.validateAdminChanges_({ items: { 'PRODUK ASING': { qty: 1 } } })).toMatch(/tidak dikenal/);
+    expect(gas.validateAdminChanges_({ items: { 'TICTAC 1000 PERBALL': { qty: -1 } } })).toMatch(/tidak valid/);
+  });
+  it('locateRow_ tanpa Submission ID mencocokkan ulang ID & waktu (baris bergeser → ditolak)', () => {
+    const row = new Array(42).fill('');
+    row[gas.HEADERS.indexOf('ID Pelanngan')] = '0024-13-000002907';
+    row[gas.HEADERS.indexOf('Tgl Survei')] = '2026-11-27 10:00:00';
+    const sheet = { getLastRow: () => 10, getRange: () => ({ getValues: () => [row] }) };
+    const ref = { row: 5, idPelanggan: '0024-13-000002907', tglSurvei: '2026-11-27 10:00:00' };
+    expect(gas.locateRow_(sheet, ref)).toEqual({ ok: true, index: 5 });
+    expect(gas.locateRow_(sheet, { ...ref, idPelanggan: 'lain' }).ok).toBe(false);
+    expect(gas.locateRow_(sheet, { ...ref, row: 99 }).ok).toBe(false);
+  });
+});

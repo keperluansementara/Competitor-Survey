@@ -1,0 +1,330 @@
+import React, { useMemo, useState } from 'react';
+import { KeyRound, Pencil, ShieldCheck, Trash2, X } from 'lucide-react';
+import { PRODUCTS } from '../config';
+import { adminRef, adminRequest } from '../lib';
+import { Empty, ListBadge, LocationBadge, PageTitle, Segmented } from '../components/ui';
+import { matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
+
+const PAGE_SIZE = 50;
+const STATUS_OPTIONS = ['VALID', 'DI LUAR RADIUS'];
+const TEXT_FIELDS = [
+  ['surveyor', 'Nama Surveyor'],
+  ['alasanLokasi', 'Alasan Lokasi'],
+  ['promosi', 'Keterangan Promosi Kompetitor'],
+  ['catatan', 'Catatan'],
+];
+const ITEM_GRID = 'grid grid-cols-[1fr_1fr_1.6fr] gap-2';
+const inputCls = 'w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+
+// Kunci Admin hanya disimpan di memori tab ini (hilang saat halaman dimuat ulang) — tidak di localStorage.
+let sessionKey = '';
+
+const digits = (v) => String(v ?? '').replace(/[^\d]/g, '');
+const itemOf = (r, key) => {
+  const it = r.items?.[key] || {};
+  return { qty: digits(it.qty), pack: digits(it.pack), harga: digits(it.harga) };
+};
+
+/** Hanya field yang benar-benar berubah yang dikirim ke server. */
+export const diffChanges = (row, form) => {
+  const changes = {};
+  TEXT_FIELDS.forEach(([f]) => {
+    if (String(form[f] ?? '').trim() !== String(row[f] ?? '').trim()) changes[f] = String(form[f] ?? '').trim();
+  });
+  if (form.statusLokasi && form.statusLokasi !== row.statusLokasi) changes.statusLokasi = form.statusLokasi;
+  const items = {};
+  PRODUCTS.forEach((p) => {
+    const a = itemOf(row, p.key);
+    const b = form.items[p.key];
+    if (a.qty !== b.qty || a.pack !== b.pack || a.harga !== b.harga) {
+      items[p.key] = { qty: b.qty === '' ? '' : Number(b.qty), pack: b.pack === '' ? '' : Number(b.pack), harga: b.harga === '' ? '' : Number(b.harga) };
+    }
+  });
+  if (Object.keys(items).length) changes.items = items;
+  return changes;
+};
+
+const changeCount = ({ items, ...fields }) => Object.keys(fields).length + Object.keys(items || {}).length;
+
+export default function KelolaData({ results, search, onChanged, showToast }) {
+  const [adminKey, setAdminKey] = useState(sessionKey);
+  const [sort, setSort] = useState('newest');
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [editing, setEditing] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+
+  const rows = useMemo(() => sortByTime(results.filter((r) => matchSearch(r, search)), sort), [results, search, sort]);
+
+  const lock = (msg) => {
+    sessionKey = '';
+    setAdminKey('');
+    if (msg) showToast(msg, 'warn');
+  };
+  // Jalankan aksi admin; kunci ditolak server → kembali ke layar kunci
+  const run = async (type, body, okMsg) => {
+    try {
+      await adminRequest(type, adminKey, body);
+      showToast(okMsg, 'success');
+      onChanged(); // muat ulang data di latar belakang; dialog langsung ditutup
+      return true;
+    } catch (err) {
+      if (err.auth === false) lock(err.message);
+      else showToast(err.message, 'warn');
+      return false;
+    }
+  };
+
+  if (!adminKey) {
+    return <KeyGate onUnlock={(k) => { sessionKey = k; setAdminKey(k); }} />;
+  }
+
+  return (
+    <div className="max-w-6xl mx-auto">
+      <PageTitle icon={ShieldCheck} title="Kelola Data Survei"
+        subtitle={`Administrator · ${rows.length} data · hapus = dipindah ke Tab "Arsip Hapus"`}
+        right={
+          <div className="flex flex-wrap gap-2">
+            <Segmented value={sort} onChange={setSort} options={SORT_OPTIONS} />
+            <button onClick={() => lock()} className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50">
+              <KeyRound size={14} /> KUNCI
+            </button>
+          </div>
+        } />
+      {!rows.length ? <Empty /> : (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+          <table className="w-full text-sm min-w-[860px]">
+            <thead>
+              <tr className="text-[10px] font-extrabold tracking-widest text-slate-400 uppercase text-left border-b">
+                <th className="px-5 py-4">Nama Toko</th>
+                <th className="px-3 py-4">Depo</th>
+                <th className="px-3 py-4">Surveyor</th>
+                <th className="px-3 py-4">Waktu Survei</th>
+                <th className="px-3 py-4">Status</th>
+                <th className="px-5 py-4 text-right sticky right-0 bg-white shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)]">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.slice(0, limit).map((r, i) => (
+                <tr key={r.submissionId || `${r.row}|${r.idPelanggan}|${i}`} className="hover:bg-slate-50">
+                  <td className="px-5 py-3">
+                    <div className="font-bold text-slate-900 uppercase">{r.namaPelanggan}</div>
+                    <div className="text-[11px] text-slate-400">{r.idPelanggan}</div>
+                    <ListBadge status={r.listStatus} className="mt-1" />
+                  </td>
+                  <td className="px-3 py-3 text-slate-600">{r.workplace || '-'}</td>
+                  <td className="px-3 py-3 text-slate-700 font-semibold">{r.surveyor}</td>
+                  <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.tglSurvei}</td>
+                  <td className="px-3 py-3"><LocationBadge status={r.statusLokasi} /></td>
+                  <td className="px-5 py-3 sticky right-0 bg-white shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)]">
+                    <div className="flex justify-end gap-2">
+                      <button onClick={() => setEditing(r)} aria-label={`Edit ${r.namaPelanggan}`}
+                        className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100">
+                        <Pencil size={13} /> Edit
+                      </button>
+                      <button onClick={() => setDeleting(r)} aria-label={`Hapus ${r.namaPelanggan}`}
+                        className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100">
+                        <Trash2 size={13} /> Hapus
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows.length > limit && (
+            <button onClick={() => setLimit((n) => n + PAGE_SIZE)} className="w-full py-3 text-xs font-extrabold tracking-wider text-blue-600 hover:bg-blue-50 border-t">
+              TAMPILKAN {Math.min(PAGE_SIZE, rows.length - limit)} LAGI ({rows.length - limit} tersisa)
+            </button>
+          )}
+        </div>
+      )}
+      {editing && (
+        <EditModal row={editing} onClose={() => setEditing(null)}
+          onSave={async (changes, alasan) => {
+            if (await run('admin_update', { ref: adminRef(editing), changes, alasan }, 'Perubahan tersimpan')) setEditing(null);
+          }} />
+      )}
+      {deleting && (
+        <DeleteModal row={deleting} onClose={() => setDeleting(null)}
+          onConfirm={async (alasan) => {
+            if (await run('admin_delete', { ref: adminRef(deleting), alasan }, 'Data dihapus (dipindah ke Arsip Hapus)')) setDeleting(null);
+          }} />
+      )}
+    </div>
+  );
+}
+
+function KeyGate({ onUnlock }) {
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!key.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      await adminRequest('admin_check', key.trim());
+      onUnlock(key.trim());
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} className="max-w-md mx-auto mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <div className="flex items-center gap-3">
+        <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><ShieldCheck size={20} /></div>
+        <div>
+          <div className="font-black text-slate-900">Mode Administrator</div>
+          <div className="text-xs text-slate-500">Masukkan Kunci Admin untuk mengedit / menghapus hasil survei.</div>
+        </div>
+      </div>
+      <label className="block">
+        <span className="text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">Kunci Admin</span>
+        <input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="current-password" className={`${inputCls} mt-1`} />
+      </label>
+      {error && <div role="alert" className="text-sm text-rose-600 bg-rose-50 rounded-lg px-3 py-2">{error}</div>}
+      <button disabled={busy || !key.trim()} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm rounded-xl py-2.5 disabled:opacity-50">
+        {busy ? 'Memeriksa…' : 'Buka Kelola Data'}
+      </button>
+      <p className="text-[11px] text-slate-400">Kunci diatur di Apps Script → Project Settings → Script Properties (ADMIN_KEY), terpisah dari PIN login.</p>
+    </form>
+  );
+}
+
+function Modal({ title, subtitle, onClose, children, footer }) {
+  return (
+    <div className="fixed inset-0 z-[1000] bg-slate-900/60 flex items-end sm:items-center justify-center p-0 sm:p-6" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
+        className="bg-white w-full sm:max-w-2xl max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl shadow-xl">
+        <div className="border-b px-5 py-3 flex items-center justify-between">
+          <div className="min-w-0">
+            <div className="font-black text-slate-900 truncate">{title}</div>
+            <div className="text-xs text-slate-500 truncate">{subtitle}</div>
+          </div>
+          <button onClick={onClose} aria-label="Tutup" className="p-2 rounded-lg hover:bg-slate-100"><X size={18} /></button>
+        </div>
+        <div className="p-5 overflow-y-auto space-y-4">{children}</div>
+        <div className="border-t px-5 py-3 flex justify-end gap-2">{footer}</div>
+      </div>
+    </div>
+  );
+}
+
+function EditModal({ row, onClose, onSave }) {
+  const [form, setForm] = useState(() => ({
+    surveyor: row.surveyor || '', alasanLokasi: row.alasanLokasi || '', promosi: row.promosi || '', catatan: row.catatan || '',
+    statusLokasi: STATUS_OPTIONS.includes(row.statusLokasi) ? row.statusLokasi : '',
+    items: Object.fromEntries(PRODUCTS.map((p) => [p.key, itemOf(row, p.key)])),
+  }));
+  const [alasan, setAlasan] = useState('');
+  const [busy, setBusy] = useState(false);
+  const changes = useMemo(() => diffChanges(row, form), [row, form]);
+  const changed = Object.keys(changes).length > 0;
+  const setItem = (key, f, v) => setForm((s) => ({ ...s, items: { ...s.items, [key]: { ...s.items[key], [f]: digits(v) } } }));
+  const save = async () => {
+    setBusy(true);
+    await onSave(changes, alasan.trim());
+    setBusy(false);
+  };
+
+  return (
+    <Modal title={`Edit: ${row.namaPelanggan}`} subtitle={`${row.idPelanggan} · ${row.tglSurvei} · ${row.workplace || '-'}`} onClose={onClose}
+      footer={<>
+        <button onClick={onClose} className="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100">Batal</button>
+        <button onClick={save} disabled={!changed || busy || !form.surveyor.trim()}
+          className="px-4 py-2 rounded-xl text-sm font-extrabold bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50">
+          {busy ? 'Menyimpan…' : 'Simpan Perubahan'}
+        </button>
+      </>}>
+      <div className="grid sm:grid-cols-2 gap-3">
+        {TEXT_FIELDS.slice(0, 1).map(([f, label]) => (
+          <Field key={f} label={label}>
+            <input value={form[f]} onChange={(e) => setForm((s) => ({ ...s, [f]: e.target.value }))} className={inputCls} />
+          </Field>
+        ))}
+        <Field label="Status Lokasi">
+          <select value={form.statusLokasi} onChange={(e) => setForm((s) => ({ ...s, statusLokasi: e.target.value }))} className={inputCls}>
+            {!form.statusLokasi && <option value="">-</option>}
+            {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </Field>
+      </div>
+      {TEXT_FIELDS.slice(1).map(([f, label]) => (
+        <Field key={f} label={label}>
+          <textarea rows={2} value={form[f]} onChange={(e) => setForm((s) => ({ ...s, [f]: e.target.value }))} className={inputCls} />
+        </Field>
+      ))}
+      <div>
+        <div className="flex items-center gap-2 text-[10px] font-extrabold tracking-widest text-slate-400 uppercase mb-2">
+          <span className="flex-1">Produk</span>
+          <div className={`${ITEM_GRID} w-[17rem] text-center`}><span>Qty Ball/Ctn</span><span>Qty Pack/Rtg</span><span>Harga</span></div>
+        </div>
+        <div className="space-y-1.5">
+          {PRODUCTS.map((p) => {
+            const it = form.items[p.key];
+            return (
+              <div key={p.key} className="flex items-center gap-2">
+                <span className="flex-1 text-sm text-slate-700 truncate">{p.label} <span className="text-[10px] text-slate-400">/{p.unit}</span></span>
+                <div className={`${ITEM_GRID} w-[17rem]`}>
+                  {['qty', 'pack', 'harga'].map((f) => (
+                    <input key={f} inputMode="numeric" aria-label={`${p.label} ${f}`} placeholder={f === 'harga' ? 'Rp' : '0'}
+                      value={f === 'harga' && it.harga ? Number(it.harga).toLocaleString('id-ID') : it[f]}
+                      onChange={(e) => setItem(p.key, f, e.target.value)}
+                      className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-sm text-right focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <Field label="Alasan perubahan (dicatat di Tab Log Admin)">
+        <input value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="mis. salah input harga" className={inputCls} />
+      </Field>
+      <p className="text-[11px] text-slate-400">Identitas toko, koordinat, foto & tanda tangan tidak bisa diedit. {changed ? `${changeCount(changes)} perubahan.` : 'Belum ada perubahan.'}</p>
+    </Modal>
+  );
+}
+
+function DeleteModal({ row, onClose, onConfirm }) {
+  const [alasan, setAlasan] = useState('');
+  const [busy, setBusy] = useState(false);
+  const confirm = async () => {
+    setBusy(true);
+    await onConfirm(alasan.trim());
+    setBusy(false);
+  };
+  return (
+    <Modal title="Hapus hasil survei?" subtitle={`${row.namaPelanggan} · ${row.idPelanggan}`} onClose={onClose}
+      footer={<>
+        <button onClick={onClose} className="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100">Batal</button>
+        <button onClick={confirm} disabled={busy}
+          className="px-4 py-2 rounded-xl text-sm font-extrabold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50">
+          {busy ? 'Menghapus…' : 'Ya, Hapus'}
+        </button>
+      </>}>
+      <div className="text-sm text-slate-700 space-y-1">
+        <div><b>{row.namaPelanggan}</b> ({row.idPelanggan})</div>
+        <div className="text-slate-500">{row.tglSurvei} · oleh {row.surveyor} · {row.workplace || '-'}</div>
+      </div>
+      <div className="text-sm bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-3 py-2">
+        Baris akan dipindah dari "Report Hasil Survei" ke Tab "Arsip Hapus" (bisa dikembalikan manual). Toko ini kembali berstatus belum tersurvei bila tidak ada survei lain.
+      </div>
+      <Field label="Alasan hapus (dicatat)">
+        <input value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="mis. survei ganda / data uji" className={inputCls} />
+      </Field>
+    </Modal>
+  );
+}
+
+function Field({ label, children }) {
+  return (
+    <label className="block">
+      <span className="text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">{label}</span>
+      <div className="mt-1">{children}</div>
+    </label>
+  );
+}

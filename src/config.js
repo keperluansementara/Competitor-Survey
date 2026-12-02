@@ -22,9 +22,11 @@ export const GAS_READY = !GAS_URL.includes('GANTI_DENGAN');
 // - Beberapa region sekaligus: tulis sebagai daftar, mis. region: ['PS JABAR1', 'PS JABAR2']
 //   (muncul pilihan Region yang dibatasi ke daftar itu).
 // - Region baru: tambahkan mis. '1234-jabar': { role: 'surveyor', region: 'JABAR' }.
+// - `superuser: true` = Administrator: mendapat tab "Kelola Data" (edit & hapus hasil survei).
+//   Aksi edit/hapus tetap meminta Kunci Admin yang dicek di server (Script Properties ADMIN_KEY).
 // Catatan: PIN dicek di sisi browser — ini pembatas akses menu, bukan pengamanan data.
 export const PINS = {
-  'admin-shp': { role: 'admin', region: '' },
+  'admin-shp': { role: 'admin', region: '', superuser: true },
   'user-jatakalbar': { role: 'surveyor', region: 'JATAKALBAR' },
   'admin-jatakalbar': { role: 'admin', region: 'JATAKALBAR' },
   'user-jabobeka': { role: 'surveyor', region: 'JABOBEKA' },

@@ -115,6 +115,7 @@ function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
     if (data.type === 'feedback') return withLock_(function () { return saveFeedback_(data); });
+    if (String(data.type || '').indexOf('admin_') === 0) return handleAdmin_(data);
 
     var invalid = validateSubmission_(data);
     if (invalid) return jsonOut_({ status: 'error', message: invalid });
@@ -201,6 +202,173 @@ function validateSubmission_(data) {
 }
 
 // ============================================================================
+// ADMINISTRATOR (superuser): edit & hapus hasil survei
+// ----------------------------------------------------------------------------
+// Diamankan dengan Kunci Admin di Script Properties (Project Settings > Script Properties:
+// ADMIN_KEY = <kunci rahasia>). Kunci TIDAK ada di kode frontend; PIN di browser bukan pengamanan.
+// Tanpa ADMIN_KEY semua aksi admin ditolak. 5x salah kunci → terkunci 15 menit.
+// Hapus = baris dipindah ke Tab "Arsip Hapus" (bisa dikembalikan manual). Semua aksi dicatat di "Log Admin".
+// ============================================================================
+var ARCHIVE_SHEET = 'Arsip Hapus';
+var ADMIN_LOG_SHEET = 'Log Admin';
+var ADMIN_MAX_FAILS = 5;
+var ADMIN_LOCK_SECONDS = 15 * 60;
+// Field yang boleh diedit admin → nama kolom. Identitas toko, koordinat, foto & TTD tidak bisa diedit.
+var ADMIN_EDITABLE = {
+  surveyor: 'Nama Surveyor',
+  statusLokasi: 'Status Lokasi',
+  alasanLokasi: 'Alasan Lokasi',
+  promosi: 'Keterangan Promosi Kompetitor',
+  catatan: 'Catatan'
+};
+var STATUS_LOKASI_VALUES = ['VALID', 'DI LUAR RADIUS'];
+
+function handleAdmin_(data) {
+  var denied = checkAdminKey_(data.adminKey);
+  if (denied) return jsonOut_({ status: 'error', message: denied, auth: false });
+  if (data.type === 'admin_check') return jsonOut_({ status: 'success', message: 'Kunci admin valid' });
+  if (data.type !== 'admin_update' && data.type !== 'admin_delete') {
+    return jsonOut_({ status: 'error', message: 'Aksi admin tidak dikenal' });
+  }
+  return withLock_(function () {
+    var sheet = getSheet_();
+    var row = locateRow_(sheet, data.ref || {});
+    if (!row.ok) return jsonOut_({ status: 'error', message: row.message });
+    var before = sheet.getRange(row.index, 1, 1, HEADERS.length).getValues()[0];
+    if (data.type === 'admin_delete') {
+      archiveRow_(before, data.alasan);
+      sheet.deleteRow(row.index);
+      logAdmin_('HAPUS', before, null, data.alasan);
+      return jsonOut_({ status: 'success', message: 'Data dipindah ke Tab "' + ARCHIVE_SHEET + '"' });
+    }
+    var invalid = validateAdminChanges_(data.changes || {});
+    if (invalid) return jsonOut_({ status: 'error', message: invalid });
+    var cells = adminCellChanges_(data.changes);
+    // Tulis per sel: menulis ulang satu baris penuh bisa mengubah teks produk "10/5/100.000" menjadi tanggal
+    cells.forEach(function (c) { sheet.getRange(row.index, c.col + 1).setValue(c.value); });
+    logAdmin_('EDIT', before, cells, data.alasan);
+    return jsonOut_({ status: 'success', message: 'Perubahan tersimpan' });
+  });
+}
+
+/** '' jika kunci benar; selain itu pesan penolakan. */
+function checkAdminKey_(key) {
+  var expected = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY');
+  if (!expected) return 'Kunci Admin belum diatur di Apps Script (Script Properties: ADMIN_KEY)';
+  var cache = CacheService.getScriptCache();
+  var fails = Number(cache.get('admin_fails') || 0);
+  if (fails >= ADMIN_MAX_FAILS) return 'Terlalu banyak percobaan salah. Coba lagi 15 menit lagi.';
+  if (!key || !safeEqual_(String(key), expected)) {
+    cache.put('admin_fails', String(fails + 1), ADMIN_LOCK_SECONDS);
+    return 'Kunci Admin salah';
+  }
+  return '';
+}
+
+/** Perbandingan panjang-tetap (via SHA-256) agar waktu respons tidak membocorkan isi kunci. */
+function safeEqual_(a, b) {
+  var h = function (s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8); };
+  var x = h(a);
+  var y = h(b);
+  var diff = 0;
+  for (var i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+
+/**
+ * Cari baris yang dimaksud: lewat Submission ID bila ada; bila tidak (data impor), lewat nomor baris
+ * yang dicek ulang ID Pelanggan & Tgl Survei-nya — agar baris yang sudah bergeser tidak salah diubah.
+ */
+function locateRow_(sheet, ref) {
+  var lastRow = sheet.getLastRow();
+  if (ref.submissionId) {
+    var found = lastRow < 2 ? null : sheet.getRange(2, HEADERS.length, lastRow - 1, 1)
+      .createTextFinder(String(ref.submissionId)).matchEntireCell(true).findNext();
+    return found ? { ok: true, index: found.getRow() } : { ok: false, message: 'Data tidak ditemukan (mungkin sudah dihapus). Muat ulang data.' };
+  }
+  var index = Number(ref.row);
+  if (!(index >= 2 && index <= lastRow)) return { ok: false, message: 'Baris tidak valid. Muat ulang data.' };
+  var vals = sheet.getRange(index, 1, 1, HEADERS.length).getValues()[0];
+  var sameId = String(vals[HEADERS.indexOf('ID Pelanngan')]).trim() === String(ref.idPelanggan || '').trim();
+  var sameTime = fmtCell_(vals[HEADERS.indexOf('Tgl Survei')]) === String(ref.tglSurvei || '');
+  return sameId && sameTime ? { ok: true, index: index }
+    : { ok: false, message: 'Data di sheet sudah berubah. Muat ulang data lalu coba lagi.' };
+}
+
+function validateAdminChanges_(changes) {
+  if (changes.statusLokasi !== undefined && STATUS_LOKASI_VALUES.indexOf(changes.statusLokasi) === -1) {
+    return 'Status Lokasi tidak valid';
+  }
+  if (changes.surveyor !== undefined && !String(changes.surveyor).trim()) return 'Nama Surveyor wajib diisi';
+  var items = changes.items || {};
+  for (var k in items) {
+    if (PRODUCTS.indexOf(normalizeKey_(k)) === -1) return 'Produk tidak dikenal: ' + k;
+    var it = items[k] || {};
+    if (!isBlankOrNonNegative_(it.qty) || !isBlankOrNonNegative_(it.pack) || !isBlankOrNonNegative_(it.harga)) {
+      return 'Qty/Harga tidak valid untuk ' + k;
+    }
+  }
+  return '';
+}
+
+/** Sel yang diubah: [{col (0-based), value}] — hanya field di ADMIN_EDITABLE & kolom produk. */
+function adminCellChanges_(changes) {
+  var cells = [];
+  Object.keys(ADMIN_EDITABLE).forEach(function (f) {
+    if (changes[f] !== undefined) cells.push({ col: HEADERS.indexOf(ADMIN_EDITABLE[f]), value: text_(changes[f]) });
+  });
+  var items = normalizeKeys_(changes.items || {});
+  PRODUCTS.forEach(function (p, i) {
+    if (items[p] !== undefined) cells.push({ col: PRODUCT_START + i, value: formatItem_(items[p]) });
+  });
+  return cells;
+}
+
+function archiveRow_(row, alasan) {
+  var ss = openSpreadsheet_();
+  var sheet = ss.getSheetByName(ARCHIVE_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(ARCHIVE_SHEET);
+    sheet.getRange(1, 1, 1, HEADERS.length + 2).setValues([HEADERS.concat(['Dihapus Pada', 'Alasan Hapus'])]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  // ID & sel produk dipaksa teks: tanpa apostrof Sheets bisa mengubahnya jadi angka/tanggal
+  var copy = row.map(function (v, i) {
+    var isText = i === HEADERS.indexOf('ID Pelanngan') || (i >= PRODUCT_START && i < PRODUCT_START + PRODUCTS.length);
+    return isText && v !== '' ? "'" + String(v) : v;
+  });
+  sheet.appendRow(copy.concat([now_(), text_(alasan)]));
+}
+
+/** cells: null untuk HAPUS, atau [{col, value}] untuk EDIT. */
+function logAdmin_(aksi, before, cells, alasan) {
+  var ss = openSpreadsheet_();
+  var sheet = ss.getSheetByName(ADMIN_LOG_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(ADMIN_LOG_SHEET);
+    sheet.getRange(1, 1, 1, 7).setValues([['Waktu', 'Aksi', 'ID Pelanggan', 'Nama Pelanggan', 'Submission ID', 'Perubahan', 'Alasan']]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  var col = function (name) { return HEADERS.indexOf(name); };
+  var diff = [];
+  (cells || []).forEach(function (c) {
+    var a = fmtCell_(before[c.col]);
+    var b = String(c.value).replace(/^'/, '');
+    if (a !== b) diff.push(HEADERS[c.col] + ': "' + a + '" → "' + b + '"');
+  });
+  sheet.appendRow([now_(), aksi, "'" + String(before[col('ID Pelanngan')]), text_(before[col('Nama Pelanggan')]),
+    text_(before[col('Submission ID')]), text_(diff.join('\n') || '-'), text_(alasan)]);
+}
+
+function fmtCell_(v) {
+  return v instanceof Date ? Utilities.formatDate(v, TIMEZONE, 'yyyy-MM-dd HH:mm:ss') : String(v);
+}
+
+function now_() {
+  return Utilities.formatDate(new Date(), TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+}
+
+// ============================================================================
 // SETUP (jalankan sekali manual dari editor untuk membuat header & otorisasi)
 // ============================================================================
 function setupSheet() {
@@ -251,6 +419,7 @@ function readResults_() {
     return v instanceof Date ? Utilities.formatDate(v, TIMEZONE, 'yyyy-MM-dd HH:mm:ss') : v;
   };
   return values
+    .map(function (r, i) { r.rowNumber = i + 2; return r; }) // nomor baris sheet, untuk edit/hapus admin
     .filter(function (r) { return r[col('ID Pelanngan')] !== '' || r[col('Nama Pelanggan')] !== ''; })
     .map(function (r) {
       var items = {};
@@ -280,7 +449,8 @@ function readResults_() {
         foto: r[col('Foto Bukti')],
         ttd: r[col('TTD')],
         timestamp: fmt(r[col('Timestamp Server')]),
-        submissionId: r[col('Submission ID')]
+        submissionId: r[col('Submission ID')],
+        row: r.rowNumber
       };
     });
 }

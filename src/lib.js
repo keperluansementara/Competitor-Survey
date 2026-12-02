@@ -189,6 +189,28 @@ export const postToGas = async (payload) => {
   return json;
 };
 
+/**
+ * Aksi Administrator (admin_check | admin_update | admin_delete). Kunci Admin dicek di server.
+ * Gagal → Error dengan `auth === false` bila kuncinya yang ditolak.
+ */
+export const adminRequest = async (type, adminKey, body = {}) => {
+  const json = await fetchJson(
+    GAS_URL,
+    { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, type, adminKey }) },
+    POST_TIMEOUT_MS
+  );
+  if (json.status !== 'success') {
+    const err = new Error(json.message || 'Aksi admin gagal');
+    err.auth = json.auth;
+    throw err;
+  }
+  return json;
+};
+
+/** Referensi baris untuk aksi admin: Submission ID bila ada, selain itu nomor baris + ID + waktu (dicek ulang di server). */
+export const adminRef = (r) =>
+  r.submissionId ? { submissionId: r.submissionId } : { row: r.row, idPelanggan: r.idPelanggan, tglSurvei: r.tglSurvei };
+
 /** Ambil semua hasil survei dari Tab "Report Hasil Survei" (tanpa Base64, hanya link Drive). */
 export const fetchResults = async () => {
   const json = await fetchJson(`${GAS_URL}?action=results`, {}, GET_TIMEOUT_MS);

@@ -5,7 +5,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3, CheckSquare, Globe, Image, Info, List, LogOut, MapPin, Menu, MessageSquare,
-  RefreshCw, Search, UploadCloud, Wifi, WifiOff, X,
+  RefreshCw, Search, ShieldCheck, UploadCloud, Wifi, WifiOff, X,
 } from 'lucide-react';
 import { APP_NAME, APP_TAGLINE, EXPORT_ROLES, GAS_READY, LS_KEYS, ROLE_ACCESS, SESSION_VERSION } from './config';
 import { accountRegions, checkResultsAgainstList, fetchResults, fetchSurveyors, loadMaster, lsGet, lsSet, outboxAfterSync, postToGas, sameRegion } from './lib';
@@ -22,11 +22,12 @@ const TokoSukses = lazy(() => import('./pages/TokoSukses'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const About = lazy(() => import('./pages/About'));
 const Feedback = lazy(() => import('./pages/Feedback'));
+const KelolaData = lazy(() => import('./pages/KelolaData'));
 
 /** Sesi tersimpan ({ role, region }) hanya berlaku jika dibuat dengan konfigurasi PIN yang sama. */
 const loadSession = () => {
   const s = lsGet(LS_KEYS.role, null);
-  return s && s.v === SESSION_VERSION && s.role ? { role: s.role, region: s.region || '' } : null;
+  return s && s.v === SESSION_VERSION && s.role ? { role: s.role, region: s.region || '', superuser: !!s.superuser } : null;
 };
 
 // [key, label, icon] — hak akses per role diatur di ROLE_ACCESS (src/config.js)
@@ -38,15 +39,17 @@ const MENU = [
   ['dashboard', 'Dashboard', BarChart3],
   ['about', 'About', Info],
   ['feedback', 'Feedback', MessageSquare],
+  ['kelola', 'Kelola Data', ShieldCheck], // khusus Administrator (superuser)
 ];
 
-const DEPO_PAGES = ['list', 'map', 'gallery', 'sukses', 'dashboard'];
+const DEPO_PAGES = ['list', 'map', 'gallery', 'sukses', 'dashboard', 'kelola'];
 
 const SEARCH_PLACEHOLDER = {
   list: 'Search Data Toko…',
   map: 'Cari Toko/Daerah di Peta…',
   gallery: 'Cari nama toko/surveyor…',
   sukses: 'Cari data validasi…',
+  kelola: 'Cari nama toko/ID/surveyor…',
 };
 
 export default function App() {
@@ -77,7 +80,7 @@ export default function App() {
   const toastTimer = useRef(null);
 
   const setSession = (account) => {
-    const s = account ? { role: account.role, region: account.region || '' } : null;
+    const s = account ? { role: account.role, region: account.region || '', superuser: !!account.superuser } : null;
     setSessionState(s);
     lsSet(LS_KEYS.role, s ? { ...s, v: SESSION_VERSION } : null);
     setPage('list');
@@ -269,7 +272,7 @@ export default function App() {
 
   if (!role) return <Login onLogin={setSession} />;
 
-  const allowed = ROLE_ACCESS[role] || [];
+  const allowed = [...(ROLE_ACCESS[role] || []), ...(session.superuser ? ['kelola'] : [])];
   const menu = MENU.filter(([key]) => allowed.includes(key));
   const go = (key) => {
     setPage(key);
@@ -295,6 +298,7 @@ export default function App() {
       dashboard: <Dashboard customers={scopedCustomers} results={scopedResults} />,
       about: <About />,
       feedback: <Feedback role={role} surveyor={surveyor} />,
+      kelola: <KelolaData results={scopedResults} search={search} onChanged={refreshResults} showToast={showToast} />,
     }[page];
   }
   const showSearch = !selected && SEARCH_PLACEHOLDER[page];
