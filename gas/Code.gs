@@ -337,9 +337,16 @@ function archiveRow_(row, alasan) {
   sheet.appendRow(forceTextCells_(row).concat([now_(), text_(alasan)]));
 }
 
-/** ID & sel produk dipaksa teks: tanpa apostrof Sheets bisa mengubahnya jadi angka/tanggal saat appendRow. */
+/**
+ * Siapkan baris hasil getValues() untuk appendRow (arsip / pulihkan):
+ * - ID & sel produk dipaksa teks (tanpa apostrof Sheets bisa mengubahnya jadi angka/tanggal);
+ * - kolom waktu (Date) ditulis lagi sebagai "yyyy-MM-dd HH:mm:ss", sama seperti saat survei masuk,
+ *   agar tampilannya tidak berubah jadi format bawaan (mis. 11/30/2026).
+ */
 function forceTextCells_(row) {
+  var dateCols = [HEADERS.indexOf('Tgl Survei'), HEADERS.indexOf('Timestamp Server')];
   return row.map(function (v, i) {
+    if (dateCols.indexOf(i) !== -1) return fmtCell_(v);
     var isText = i === HEADERS.indexOf('ID Pelanngan') || (i >= PRODUCT_START && i < PRODUCT_START + PRODUCTS.length);
     return isText && v !== '' ? "'" + String(v).replace(/^'/, '') : v;
   });

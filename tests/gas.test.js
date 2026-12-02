@@ -181,6 +181,14 @@ describe('administrator: arsip & pulihkan', () => {
     expect(out[gas.HEADERS.indexOf('SUKRO 1000 PERBALL')]).toBe('');
     expect(gas.forceTextCells_(out)[gas.HEADERS.indexOf('ID Pelanngan')]).toBe("'0008-08-000008961");
   });
+  it('forceTextCells_ menulis kolom waktu (Date) sebagai "yyyy-MM-dd HH:mm:ss" agar formatnya tidak berubah', () => {
+    const row = new Array(42).fill('');
+    row[gas.HEADERS.indexOf('Tgl Survei')] = vm.runInContext('new Date(2026, 10, 30, 11, 14, 51)', gas); // Date milik konteks Code.gs
+    row[gas.HEADERS.indexOf('Timestamp Server')] = '2026-11-30 14:36:46';
+    const out = gas.forceTextCells_(row);
+    expect(out[gas.HEADERS.indexOf('Tgl Survei')]).toBe('2026-10-28 10:00:00'); // stub formatDate
+    expect(out[gas.HEADERS.indexOf('Timestamp Server')]).toBe('2026-11-30 14:36:46');
+  });
   it('rowToResult_ membaca baris (Report maupun Arsip) dengan nomor baris', () => {
     const row = gas.buildRow_(validPayload(), 'F', 'T').map((v) => (typeof v === 'string' ? v.replace(/^'/, '') : v));
     const o = gas.rowToResult_(row, 7);
