@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Copy, ImageOff, KeyRound, Pencil, RotateCcw, ShieldCheck, Trash2, X } from 'lucide-react';
+import { Copy, KeyRound, Pencil, RotateCcw, ShieldCheck, Trash2, X } from 'lucide-react';
 import { PRODUCTS } from '../config';
-import { adminRef, adminRequest, driveThumb } from '../lib';
-import { Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, Segmented } from '../components/ui';
+import { adminRef, adminRequest } from '../lib';
+import { ChannelBadge, DupBadge, Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, ResultThumb, Segmented } from '../components/ui';
 import { duplicatesOnly, idCounts, matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
 
 const PAGE_SIZE = 50;
@@ -153,7 +153,7 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
                     const n = counts.get(String(r.idPelanggan ?? '').trim()) || 0;
                     return (
                       <tr key={r.submissionId || `${r.row}|${r.idPelanggan}|${i}`} className="hover:bg-slate-50">
-                        <td className="pl-5 pr-2 py-2"><Thumb row={r} onClick={() => setDetail(r)} /></td>
+                        <td className="pl-5 pr-2 py-2"><ResultThumb row={r} onClick={() => setDetail(r)} /></td>
                         <td className="px-3 py-3">
                           <div className="font-bold text-slate-900 uppercase">{r.namaPelanggan}</div>
                           <div className="text-[11px] text-slate-400">{r.idPelanggan}</div>
@@ -212,36 +212,6 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
   );
 }
 
-/** Foto kecil (48×48) — klik untuk membuka detail survei. */
-function Thumb({ row, onClick }) {
-  return row.foto ? (
-    <button onClick={onClick} aria-label={`Lihat detail ${row.namaPelanggan}`}
-      className="block w-12 h-12 rounded-lg overflow-hidden bg-slate-100 ring-1 ring-slate-200 hover:ring-2 hover:ring-blue-400">
-      <img src={driveThumb(row.foto, 120)} alt="" loading="lazy" className="w-full h-full object-cover" />
-    </button>
-  ) : (
-    <button onClick={onClick} aria-label={`Lihat detail ${row.namaPelanggan}`} title="Tanpa foto"
-      className="w-12 h-12 rounded-lg bg-slate-50 ring-1 ring-slate-200 text-slate-300 flex items-center justify-center hover:ring-2 hover:ring-blue-400">
-      <ImageOff size={16} />
-    </button>
-  );
-}
-
-function ChannelBadge({ channel }) {
-  return channel ? (
-    <span className="inline-block text-[10px] font-extrabold tracking-wide px-2 py-0.5 rounded-md bg-violet-100 text-violet-700 whitespace-nowrap">{channel}</span>
-  ) : <span className="text-slate-400">-</span>;
-}
-
-function DupBadge({ count }) {
-  return (
-    <span title="ID Pelanggan ini disurvei lebih dari sekali"
-      className="inline-block text-[10px] font-extrabold tracking-wide px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300">
-      ID GANDA ×{count}
-    </span>
-  );
-}
-
 /** Isi Tab "Arsip Hapus" + tombol Pulihkan (kembali ke Report Hasil Survei). */
 function ArchiveView({ search, run, onRestored, onDetail }) {
   const [rows, setRows] = useState(null);
@@ -291,7 +261,7 @@ function ArchiveView({ search, run, onRestored, onDetail }) {
         <tbody className="divide-y divide-slate-100">
           {shown.map((r) => (
             <tr key={r.archiveRow} className="hover:bg-slate-50">
-              <td className="pl-5 pr-2 py-2"><Thumb row={r} onClick={() => onDetail(r)} /></td>
+              <td className="pl-5 pr-2 py-2"><ResultThumb row={r} onClick={() => onDetail(r)} /></td>
               <td className="px-3 py-3">
                 <div className="font-bold text-slate-900 uppercase">{r.namaPelanggan}</div>
                 <div className="text-[11px] text-slate-400">{r.idPelanggan} · {r.surveyor}</div>

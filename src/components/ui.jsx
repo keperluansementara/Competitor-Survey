@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { BarChart3, Building2, CheckCircle2, ExternalLink, Filter, Image as ImageIcon, Navigation, Route, Target, X } from 'lucide-react';
+import { BarChart3, Building2, CheckCircle2, ExternalLink, Filter, Image as ImageIcon, ImageOff, Navigation, Route, Target, X } from 'lucide-react';
 import { PRODUCTS } from '../config';
 import { driveThumb, formatDistance, formatItem, gmapsRoute, gmapsValidationRoute, itemFilled, LIST_NOTES } from '../lib';
 
@@ -31,6 +31,37 @@ export function LocationBadge({ status, className = '' }) {
     <span className={`text-[10px] font-extrabold tracking-wide px-2 py-0.5 rounded-md ${
       ok ? 'bg-emerald-500 text-white' : status === 'DI LUAR RADIUS' ? 'bg-rose-500 text-white' : 'bg-slate-400 text-white'} ${className}`}>
       {label}
+    </span>
+  );
+}
+
+// Foto kecil, label channel & penanda ID ganda (dipakai List Toko Sukses & Kelola Data)
+/** Foto kecil (48×48) — klik untuk membuka detail survei. */
+export function ResultThumb({ row, onClick }) {
+  return row.foto ? (
+    <button onClick={(e) => { e.stopPropagation(); onClick?.(); }} aria-label={`Lihat detail ${row.namaPelanggan}`}
+      className="block w-12 h-12 rounded-lg overflow-hidden bg-slate-100 ring-1 ring-slate-200 hover:ring-2 hover:ring-blue-400">
+      <img src={driveThumb(row.foto, 120)} alt="" loading="lazy" className="w-full h-full object-cover" />
+    </button>
+  ) : (
+    <button onClick={(e) => { e.stopPropagation(); onClick?.(); }} aria-label={`Lihat detail ${row.namaPelanggan}`} title="Tanpa foto"
+      className="w-12 h-12 rounded-lg bg-slate-50 ring-1 ring-slate-200 text-slate-300 flex items-center justify-center hover:ring-2 hover:ring-blue-400">
+      <ImageOff size={16} />
+    </button>
+  );
+}
+
+export function ChannelBadge({ channel }) {
+  return channel ? (
+    <span className="inline-block text-[10px] font-extrabold tracking-wide px-2 py-0.5 rounded-md bg-violet-100 text-violet-700 whitespace-nowrap">{channel}</span>
+  ) : <span className="text-slate-400">-</span>;
+}
+
+export function DupBadge({ count }) {
+  return (
+    <span title="ID Pelanggan ini disurvei lebih dari sekali"
+      className="inline-block text-[10px] font-extrabold tracking-wide px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300">
+      ID GANDA ×{count}
     </span>
   );
 }
