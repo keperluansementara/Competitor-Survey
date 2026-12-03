@@ -1,28 +1,33 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { driveThumb, formatDistance } from '../lib';
-import { Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, Segmented } from '../components/ui';
-import { filterByLocation, matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
+import { AnomalyBadge, AnomalyToggle, Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, Segmented } from '../components/ui';
+import { anomalyIndex, filterByLocation, matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
 
 export default function Gallery({ results, search }) {
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('newest');
+  const [anomOnly, setAnomOnly] = useState(false);
   const [detail, setDetail] = useState(null);
   const closeDetail = useCallback(() => setDetail(null), []);
+  const { map: anomalies } = useMemo(() => anomalyIndex(results), [results]);
+  const withPhoto = useMemo(() => results.filter((r) => r.foto), [results]);
+  const anomCount = useMemo(() => withPhoto.filter((r) => anomalies.has(r)).length, [withPhoto, anomalies]);
   const rows = useMemo(
-    () => sortByTime(results.filter((r) => r.foto && filterByLocation(r, filter) && matchSearch(r, search)), sort),
-    [results, filter, search, sort]
+    () => sortByTime(withPhoto.filter((r) => filterByLocation(r, filter) && matchSearch(r, search) && (!anomOnly || anomalies.has(r))), sort),
+    [withPhoto, filter, search, sort, anomOnly, anomalies]
   );
 
   return (
     <div className="w-full">
-      <PageTitle title="Data Gallery" subtitle={`Total: ${rows.length} foto`}
+      <PageTitle title="Data Gallery" subtitle={`Total: ${rows.length} foto${anomCount ? ` · ${anomCount} data anomali` : ''}`}
         right={
           <div className="flex flex-wrap gap-2">
             <Segmented value={sort} onChange={setSort} options={SORT_OPTIONS} />
             <Segmented value={filter} onChange={setFilter} options={[['all', 'SEMUA'], ['valid', 'VALID'], ['luar', 'LUAR RADIUS']]} />
+            <AnomalyToggle active={anomOnly} count={anomCount} onClick={() => setAnomOnly((v) => !v)} />
           </div>
         } />
-      {!rows.length && <Empty />}
+      {!rows.length && <Empty text={anomOnly ? 'Tidak ada data anomali.' : undefined} />}
       <div className="grid gap-4 grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[1800px]:grid-cols-6">
         {rows.map((r, i) => (
           <button key={r.submissionId || `${r.tglSurvei}|${r.idPelanggan}|${i}`} onClick={() => setDetail(r)}
@@ -35,6 +40,7 @@ export default function Gallery({ results, search }) {
             <div className="p-3">
               <div className="font-black text-xs text-slate-900 uppercase truncate">{r.namaPelanggan}</div>
               <ListBadge status={r.listStatus} className="mt-1" />
+              {anomalies.has(r) && <AnomalyBadge list={anomalies.get(r)} className="mt-1" />}
               <div className="text-[11px] text-slate-600 font-semibold truncate mt-1" title={`${r.workplace || '-'} · ${r.kecamatan || '-'}`}>
                 {r.workplace || '-'} <span className="text-slate-300">·</span> {r.kecamatan || '-'}
               </div>

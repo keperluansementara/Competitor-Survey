@@ -3,9 +3,9 @@ import { Check, Copy, Download, X } from 'lucide-react';
 import { PRODUCTS } from '../config';
 import { exportResultsCsv, formatDistance, itemFilled } from '../lib';
 import {
-  ChannelBadge, DupBadge, Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, ResultThumb, Segmented,
+  AnomalyBadge, AnomalyToggle, ChannelBadge, DupBadge, Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, ResultThumb, Segmented,
 } from '../components/ui';
-import { duplicatesOnly, filterByLocation, idCounts, matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
+import { anomalyIndex, duplicatesOnly, filterByLocation, idCounts, matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
 
 const idOf = (r) => String(r.idPelanggan ?? '').trim();
 
@@ -13,21 +13,23 @@ export default function TokoSukses({ results, search, canExport = false }) {
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('newest');
   const [dupOnly, setDupOnly] = useState(false);
+  const [anomOnly, setAnomOnly] = useState(false);
   const [detail, setDetail] = useState(null);
   const closeDetail = useCallback(() => setDetail(null), []);
   const counts = useMemo(() => idCounts(results), [results]);
   const dupIds = useMemo(() => [...counts.values()].filter((n) => n > 1).length, [counts]);
+  const { map: anomalies } = useMemo(() => anomalyIndex(results), [results]);
   const rows = useMemo(() => {
-    const base = results.filter((r) => filterByLocation(r, filter) && matchSearch(r, search));
+    const base = results.filter((r) => filterByLocation(r, filter) && matchSearch(r, search) && (!anomOnly || anomalies.has(r)));
     return dupOnly ? duplicatesOnly(base, counts, sort) : sortByTime(base, sort);
-  }, [results, filter, search, sort, dupOnly, counts]);
+  }, [results, filter, search, sort, dupOnly, anomOnly, anomalies, counts]);
   const outOfList = rows.filter((r) => (r.listStatus ?? 'ok') !== 'ok').length;
 
   return (
     <div className="w-full">
       <PageTitle title="List Toko Tervalidasi"
         subtitle={`Total: ${rows.length - outOfList} toko${outOfList ? ` · ${outOfList} di luar list survei (tidak dihitung)` : ''}${
-          dupIds ? ` · ${dupIds} ID pelanggan ganda` : ''}`}
+          dupIds ? ` · ${dupIds} ID pelanggan ganda` : ''}${anomalies.size ? ` · ${anomalies.size} data anomali` : ''}`}
         right={
           <div className="flex flex-wrap gap-2">
             <Segmented value={sort} onChange={setSort} options={SORT_OPTIONS} />
@@ -38,6 +40,7 @@ export default function TokoSukses({ results, search, canExport = false }) {
                 dupOnly ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
               <Copy size={14} /> ID GANDA ({dupIds})
             </button>
+            <AnomalyToggle active={anomOnly} count={anomalies.size} onClick={() => setAnomOnly((v) => !v)} />
             {canExport && (
               <button onClick={() => exportResultsCsv(rows)} disabled={!rows.length}
                 className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-extrabold tracking-wider px-4 py-2.5 rounded-xl shadow-lg shadow-emerald-500/30 disabled:opacity-50">
@@ -46,7 +49,7 @@ export default function TokoSukses({ results, search, canExport = false }) {
             )}
           </div>
         } />
-      {!rows.length ? <Empty text={dupOnly ? 'Tidak ada ID pelanggan ganda.' : undefined} /> : (
+      {!rows.length ? <Empty text={anomOnly ? 'Tidak ada data anomali.' : dupOnly ? 'Tidak ada ID pelanggan ganda.' : undefined} /> : (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
           <table className="w-full text-sm min-w-[1100px]">
             <thead>
@@ -67,6 +70,7 @@ export default function TokoSukses({ results, search, canExport = false }) {
               {rows.map((r, i) => {
                 const filled = PRODUCTS.filter((p) => itemFilled(r.items?.[p.key])).length;
                 const n = counts.get(idOf(r)) || 0;
+                const anom = anomalies.get(r);
                 return (
                   <tr key={r.submissionId || `${r.tglSurvei}|${r.idPelanggan}|${i}`} onClick={() => setDetail(r)} className="hover:bg-slate-50 cursor-pointer">
                     <td className="pl-5 pr-2 py-2"><ResultThumb row={r} onClick={() => setDetail(r)} /></td>
@@ -76,9 +80,10 @@ export default function TokoSukses({ results, search, canExport = false }) {
                         <LocationBadge status={r.statusLokasi} />
                       </div>
                       <div className="text-[11px] text-slate-400">{r.idPelanggan}</div>
-                      {(n > 1 || (r.listStatus && r.listStatus !== 'ok')) && (
+                      {(n > 1 || anom || (r.listStatus && r.listStatus !== 'ok')) && (
                         <div className="flex flex-wrap gap-1 mt-1">
                           {n > 1 && <DupBadge count={n} />}
+                          <AnomalyBadge list={anom} />
                           <ListBadge status={r.listStatus} />
                         </div>
                       )}

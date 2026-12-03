@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
-import { BarChart3, Building2, CheckCircle2, ExternalLink, Filter, Image as ImageIcon, ImageOff, Navigation, Route, Target, X } from 'lucide-react';
+import { AlertTriangle, BarChart3, Building2, CheckCircle2, ExternalLink, Filter, Image as ImageIcon, ImageOff, Navigation, Route, Target, X } from 'lucide-react';
 import { PRODUCTS } from '../config';
+import { anomalyText } from '../pages/resultFilters';
 import { driveThumb, formatDistance, formatItem, gmapsRoute, gmapsValidationRoute, itemFilled, LIST_NOTES } from '../lib';
 
 // ============================================================================
@@ -55,6 +56,28 @@ export function ChannelBadge({ channel }) {
   return channel ? (
     <span className="inline-block text-[10px] font-extrabold tracking-wide px-2 py-0.5 rounded-md bg-violet-100 text-violet-700 whitespace-nowrap">{channel}</span>
   ) : <span className="text-slate-400">-</span>;
+}
+
+/** Penanda "ANOMALI ×n" (tooltip = daftar isian janggal). Dengan onClick jadi tombol. */
+export function AnomalyBadge({ list, onClick, className = '' }) {
+  if (!list?.length) return null;
+  const cls = `inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 ${className}`;
+  const body = <><AlertTriangle size={11} /> ANOMALI ×{list.length}</>;
+  return onClick
+    ? <button type="button" onClick={(e) => { e.stopPropagation(); onClick(); }} title={anomalyText(list)} className={`${cls} hover:bg-rose-200`}>{body}</button>
+    : <span title={anomalyText(list)} className={cls}>{body}</span>;
+}
+
+/** Tombol filter "ANOMALI (n)". */
+export function AnomalyToggle({ active, count, onClick }) {
+  return (
+    <button onClick={onClick} aria-pressed={active}
+      title="Isian produk janggal: Qty ≥ 1.000, atau harga > 5× / < 1/5 harga acuan (median) produk itu"
+      className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider px-3 py-2 rounded-xl border ${
+        active ? 'bg-rose-500 border-rose-500 text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
+      <AlertTriangle size={14} /> ANOMALI ({count})
+    </button>
+  );
 }
 
 export function DupBadge({ count }) {

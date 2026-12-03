@@ -2,15 +2,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Copy, KeyRound, Pencil, RotateCcw, ShieldCheck, Trash2, X } from 'lucide-react';
 import { PRODUCTS } from '../config';
 import { adminRef, adminRequest } from '../lib';
-import { ChannelBadge, DupBadge, Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, ResultThumb, Segmented } from '../components/ui';
-import { duplicatesOnly, idCounts, itemAnomalies, matchSearch, priceRefs, SORT_OPTIONS, sortByTime } from './resultFilters';
+import { AnomalyBadge, AnomalyToggle, ChannelBadge, DupBadge, Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, ResultThumb, Segmented } from '../components/ui';
+import { anomalyIndex, duplicatesOnly, idCounts, itemAnomalies, matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
 
-const LABEL = Object.fromEntries(PRODUCTS.map((p) => [p.key, p.label]));
-const FIELD_LABEL = { qty: 'Qty Ball/Ctn', pack: 'Qty Pack/Rtg', harga: 'Harga' };
 const fmtNum = (v) => Number(v).toLocaleString('id-ID');
-/** Ringkasan anomali satu baris untuk tooltip. */
-export const anomalyText = (list) =>
-  list.map((a) => `${LABEL[a.key] || a.key} · ${FIELD_LABEL[a.field]} ${fmtNum(a.value)}: ${a.reason}`).join('\n');
 
 const PAGE_SIZE = 50;
 const STATUS_OPTIONS = ['VALID', 'DI LUAR RADIUS'];
@@ -76,15 +71,7 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
 
   const counts = useMemo(() => idCounts(results), [results]);
   const dupIds = useMemo(() => [...counts.values()].filter((n) => n > 1).length, [counts]);
-  const refs = useMemo(() => priceRefs(results), [results]);
-  const anomalies = useMemo(() => {
-    const m = new Map();
-    results.forEach((r) => {
-      const list = itemAnomalies(r.items, refs);
-      if (list.length) m.set(r, list);
-    });
-    return m;
-  }, [results, refs]);
+  const { refs, map: anomalies } = useMemo(() => anomalyIndex(results), [results]);
   const rows = useMemo(() => {
     const base = results.filter((r) => matchStatusFilter(r, status) && matchSearch(r, search) && (!anomOnly || anomalies.has(r)));
     return dupOnly ? duplicatesOnly(base, counts, sort) : sortByTime(base, sort);
@@ -149,12 +136,7 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
                 dupOnly ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
               <Copy size={14} /> ID GANDA ({dupIds})
             </button>
-            <button onClick={() => resetPaging(setAnomOnly)(!anomOnly)} aria-pressed={anomOnly}
-              title={`Isian produk janggal: Qty ≥ 1.000, atau harga > 5× / < 1/5 harga acuan (median) produk itu`}
-              className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider px-3 py-2 rounded-xl border ${
-                anomOnly ? 'bg-rose-500 border-rose-500 text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
-              <AlertTriangle size={14} /> ANOMALI ({anomalies.size})
-            </button>
+            <AnomalyToggle active={anomOnly} count={anomalies.size} onClick={() => resetPaging(setAnomOnly)(!anomOnly)} />
           </div>
           {!rows.length ? <Empty text={anomOnly ? 'Tidak ada data anomali.' : dupOnly ? 'Tidak ada ID pelanggan ganda.' : undefined} /> : (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
@@ -184,12 +166,7 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
                           {(n > 1 || anom || (r.listStatus && r.listStatus !== 'ok')) && (
                             <div className="flex flex-wrap gap-1 mt-1">
                               {n > 1 && <DupBadge count={n} />}
-                              {anom && (
-                                <button onClick={() => setEditing(r)} title={anomalyText(anom)}
-                                  className="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 hover:bg-rose-200">
-                                  <AlertTriangle size={11} /> ANOMALI ×{anom.length}
-                                </button>
-                              )}
+                              <AnomalyBadge list={anom} onClick={() => setEditing(r)} />
                               <ListBadge status={r.listStatus} />
                             </div>
                           )}

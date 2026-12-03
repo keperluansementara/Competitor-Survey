@@ -1,3 +1,5 @@
+import { PRODUCTS } from '../config';
+
 export const filterByLocation = (r, filter) =>
   filter === 'all' || (filter === 'valid' ? r.statusLokasi === 'VALID' : r.statusLokasi !== 'VALID');
 
@@ -78,4 +80,22 @@ export const itemAnomalies = (items, refs) => {
     }
   });
   return out;
+};
+
+const LABEL = Object.fromEntries(PRODUCTS.map((p) => [p.key, p.label]));
+const FIELD_LABEL = { qty: 'Qty Ball/Ctn', pack: 'Qty Pack/Rtg', harga: 'Harga' };
+const fmtNum = (v) => Number(v).toLocaleString('id-ID');
+/** Ringkasan anomali satu baris untuk tooltip (satu isian per baris). */
+export const anomalyText = (list) =>
+  list.map((a) => `${LABEL[a.key] || a.key} · ${FIELD_LABEL[a.field]} ${fmtNum(a.value)}: ${a.reason}`).join('\n');
+
+/** Harga acuan + Map(baris → daftar anomali) untuk semua baris yang punya isian janggal. */
+export const anomalyIndex = (rows) => {
+  const refs = priceRefs(rows);
+  const map = new Map();
+  rows.forEach((r) => {
+    const list = itemAnomalies(r.items, refs);
+    if (list.length) map.set(r, list);
+  });
+  return { refs, map };
 };
