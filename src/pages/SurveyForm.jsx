@@ -3,12 +3,44 @@ import { AlertTriangle, Camera, CheckCircle2, ChevronLeft, Crosshair, Navigation
 import { MAX_DISTANCE_M, PRODUCT_CATEGORIES, PRODUCTS } from '../config';
 import { formatDateTime, getCurrentPosition, gmapsRoute, haversine, itemFilled, postToGas, surveyorsForDepo, uuid, watermarkImage } from '../lib';
 import { MiniMap, SignaturePad } from '../components/ui';
+import { itemAnomalies } from './resultFilters';
 
-// Kolom input produk: Qty Ball/Ctn | Qty Pack/Rtg | Harga per Ball/Ctn (header & baris memakai grid yang sama)
-const ITEM_GRID = 'grid grid-cols-[1fr_1fr_1.6fr] gap-2 sm:w-[22rem]';
+// Kolom input produk: Jumlah (satu satuan yang dipilih) | Harga per Ball/Ctn (header & baris memakai grid yang sama)
+const ITEM_GRID = 'grid grid-cols-[1fr_1.3fr] gap-2 sm:w-[19rem]';
+const SMALL_UNIT = 'Pack/Rtg';
+// Harga acuan per produk (config) → dipakai untuk peringatan harga; berfungsi juga saat offline.
+const PRICE_REFS = Object.fromEntries(PRODUCTS.filter((p) => p.refHarga).map((p) => [p.key, p.refHarga]));
+const rp = (v) => `Rp ${Number(v).toLocaleString('id-ID')}`;
+
+/** "Teh Rio 1000" → {name: 'Teh Rio', price: 1000}: angka harga eceran dipisah dari nama agar tidak ikut diketik. */
+export const splitPriceLabel = (label) => {
+  const m = String(label).match(/^(.*?)\s+(\d{3,5})(\s+\(.*\))?$/);
+  return m ? { name: `${m[1]}${m[3] || ''}`, price: Number(m[2]) } : { name: label, price: null };
+};
+
+/**
+ * Isian form {satuan: 'besar'|'kecil', qty, harga} → format data lama {qty, pack, harga}.
+ * Hanya satu satuan yang terisi: Ball/Ctn (default) atau Pack/Rtg.
+ */
+export const toPayloadItem = (it) => {
+  const num = (v) => (v === '' || v == null ? '' : Number(v));
+  const small = it.satuan === 'kecil';
+  return { qty: small ? '' : num(it.qty), pack: small ? num(it.qty) : '', harga: num(it.harga) };
+};
+
+/** Pesan peringatan yang mudah dipahami surveyor untuk satu anomali. */
+export const anomalyMessage = (a, p) => {
+  if (a.field !== 'harga') {
+    const unit = a.field === 'pack' ? 'pack/renteng' : p.unit.toLowerCase();
+    return `${Number(a.value).toLocaleString('id-ID')} ${unit}? Kolom ini jumlah barang yang diambil, bukan harga.`;
+  }
+  const ref = PRICE_REFS[p.key];
+  const hint = a.value > ref ? 'bukan total belanja' : 'bukan harga per pack/pcs';
+  return `${rp(a.value)} per ${p.unit.toLowerCase()}? Harga umumnya ±${rp(ref)}. Pastikan harga 1 ${p.unit.toLowerCase()}, ${hint}.`;
+};
 
 const makeInitialForm = () => ({
-  items: Object.fromEntries(PRODUCTS.map((p) => [p.key, { qty: '', pack: '', harga: '' }])),
+  items: Object.fromEntries(PRODUCTS.map((p) => [p.key, { satuan: 'besar', qty: '', harga: '' }])),
   promosi: '',
   catatan: '',
   alasanLokasi: '',
@@ -32,6 +64,8 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
   const [fotoLoading, setFotoLoading] = useState(false);
   const [ttd, setTtd] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [review, setReview] = useState(false); // dialog "Periksa sebelum kirim"
+  const [confirmed, setConfirmed] = useState(false);
 
   const hasMaster = customer.lat != null && customer.lng != null;
   const distance = useMemo(
@@ -75,15 +109,21 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
   };
 
   const setItem = (key, field, raw) => {
-    const digits = raw.replace(/\D/g, '');
-    setFormData((f) => ({ ...f, items: { ...f.items, [key]: { ...f.items[key], [field]: digits } } }));
+    const value = field === 'satuan' ? raw : raw.replace(/\D/g, '');
+    setFormData((f) => ({ ...f, items: { ...f.items, [key]: { ...f.items[key], [field]: value } } }));
   };
 
-  const filledCount = PRODUCTS.filter((p) => itemFilled(formData.items[p.key])).length;
-  const missingQty = (it) => it.harga && !it.qty && !it.pack;
+  const payloadItems = useMemo(
+    () => Object.fromEntries(PRODUCTS.map((p) => [p.key, toPayloadItem(formData.items[p.key])])),
+    [formData.items]
+  );
+  const anomalies = useMemo(() => itemAnomalies(payloadItems, PRICE_REFS), [payloadItems]);
+  const anomaliesOf = (key) => anomalies.filter((a) => a.key === key);
+  const filledCount = PRODUCTS.filter((p) => itemFilled(payloadItems[p.key])).length;
+  const missingQty = (it) => it.harga && !it.qty;
   const priceWithoutQty = PRODUCTS.filter((p) => missingQty(formData.items[p.key]));
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
     if (!surveyorName) return alert(useDropdown ? 'Pilih Nama Surveyor dari daftar.' : 'Nama Surveyor wajib diisi.');
     if (!gps) return alert('Lokasi GPS belum didapat.');
@@ -92,10 +132,16 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
     if (filledCount === 0 && !formData.catatan.trim())
       return alert('Isi minimal 1 produk (Qty/Harga), atau tulis catatan jika toko tidak menjual produk apa pun.');
     if (priceWithoutQty.length)
-      return alert(`Qty belum diisi untuk: ${priceWithoutQty.map((p) => p.label).join(', ')}. Isi Qty Ball/Ctn atau Pack/Rtg (boleh 0).`);
+      return alert(`Jumlah belum diisi untuk: ${priceWithoutQty.map((p) => p.label).join(', ')}. Isi jumlah yang diambil (boleh 0).`);
     if (!foto) return alert('Foto bukti wajib diambil.');
     if (!ttd) return alert('Tanda tangan wajib diisi.');
+    // Semua lengkap → tampilkan ringkasan untuk diperiksa sebelum benar-benar dikirim
+    setConfirmed(false);
+    setReview(true);
+  };
 
+  const send = async () => {
+    setReview(false);
     // ---- Mapping payload JSON (urutan field dipetakan ulang di Code.gs → rowData) ----
     const payload = {
       submissionId: uuid(),
@@ -117,13 +163,7 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
       jarakMeter: distance ?? '',
       statusLokasi,
       alasanLokasi: formData.alasanLokasi.trim(),
-      items: Object.fromEntries(
-        PRODUCTS.map((p) => {
-          const toNumOrBlank = (v) => (v === '' ? '' : Number(v));
-          const { qty, pack, harga } = formData.items[p.key];
-          return [p.key, { qty: toNumOrBlank(qty), pack: toNumOrBlank(pack), harga: toNumOrBlank(harga) }];
-        })
-      ),
+      items: payloadItems,
       promosi: formData.promosi.trim(),
       catatan: formData.catatan.trim(),
       foto,
@@ -220,8 +260,8 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
         <div>
           <div className="text-sm font-bold">Pengambilan & Harga Produk Kompetitor</div>
           <div className="text-xs text-slate-500">
-            Isi <b>Qty Ball/Ctn</b> dan/atau <b>Qty Pack/Rtg</b> (pengambilan), serta <b>Harga per Ball/Ctn</b> (satuan terbesar).
-            Kosongkan jika produk tidak dijual. ({filledCount}/{PRODUCTS.length} terisi)
+            Isi <b>jumlah yang diambil</b> dalam <b>Ball/Karton</b>. Pilih <b>Pack/Rtg</b> hanya jika toko tidak mengambil per Ball/Karton.
+            Harga selalu <b>harga 1 Ball/Karton</b>. Kosongkan jika produk tidak dijual. ({filledCount}/{PRODUCTS.length} terisi)
           </div>
         </div>
         {groups.map((g) => (
@@ -229,35 +269,57 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
             <div className="sm:flex sm:items-end sm:gap-3 mb-1 text-[11px] font-extrabold uppercase tracking-widest text-slate-400">
               <div className="sm:flex-1">{g}</div>
               <div className={`${ITEM_GRID} mt-1 sm:mt-0 text-center text-[10px] leading-tight tracking-wider`}>
-                <span>Qty<br />Ball/Ctn</span>
-                <span>Qty<br />Pack/Rtg</span>
-                <span>Harga<br />per Ball/Ctn</span>
+                <span>Jumlah<br />diambil</span>
+                <span>Harga<br />1 Ball/Karton</span>
               </div>
             </div>
             <div className="divide-y divide-slate-100">
               {PRODUCTS.filter((p) => p.cat === g).map((p) => {
                 const it = formData.items[p.key];
-                const warn = missingQty(it);
-                const qtyCls = `w-full border rounded-lg px-2 py-1.5 text-center text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                  warn ? 'border-amber-400 bg-amber-50' : 'border-slate-200'}`;
+                const small = it.satuan === 'kecil';
+                const unitLabel = small ? SMALL_UNIT : p.unit;
+                const { name, price } = splitPriceLabel(p.label);
+                const warns = anomaliesOf(p.key);
+                const qtyBad = missingQty(it) || warns.some((a) => a.field !== 'harga');
+                const hargaBad = warns.some((a) => a.field === 'harga');
+                const box = (bad) => `w-full border rounded-lg py-1.5 text-sm focus:outline-none focus:ring-2 ${
+                  bad ? 'border-amber-400 bg-amber-50 focus:ring-amber-500' : 'border-slate-200 focus:ring-blue-500'}`;
                 return (
-                  <div key={p.key} className="py-2 sm:flex sm:items-center sm:gap-3">
-                    <div className="sm:flex-1 min-w-0 mb-1.5 sm:mb-0">
-                      <div className="text-sm font-semibold leading-tight line-clamp-2">{p.label}</div>
-                      <div className="text-[11px] text-slate-400">harga per {p.unit}</div>
-                    </div>
-                    <div className={ITEM_GRID}>
-                      <input inputMode="numeric" value={it.qty} onChange={(e) => setItem(p.key, 'qty', e.target.value)} placeholder="0"
-                        aria-label={`Qty Ball/Ctn ${p.label}`} className={qtyCls} />
-                      <input inputMode="numeric" value={it.pack} onChange={(e) => setItem(p.key, 'pack', e.target.value)} placeholder="0"
-                        aria-label={`Qty Pack/Rtg ${p.label}`} className={qtyCls} />
-                      <div className="relative">
-                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
-                        <input inputMode="numeric" value={it.harga ? Number(it.harga).toLocaleString('id-ID') : ''}
-                          onChange={(e) => setItem(p.key, 'harga', e.target.value)} placeholder="0" aria-label={`Harga per ${p.unit} ${p.label}`}
-                          className="w-full border border-slate-200 rounded-lg pl-7 pr-2 py-1.5 text-right text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  <div key={p.key} className="py-2">
+                    <div className="sm:flex sm:items-center sm:gap-3">
+                      <div className="sm:flex-1 min-w-0 mb-1.5 sm:mb-0">
+                        <div className="text-sm font-semibold leading-tight line-clamp-2">
+                          {name}
+                          {price && <span className="ml-1.5 align-middle text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">eceran {rp(price)}</span>}
+                        </div>
+                        <div className="mt-1 inline-flex rounded-lg border border-slate-200 p-0.5 text-[11px] font-bold" role="group" aria-label={`Satuan jumlah ${p.label}`}>
+                          {[['besar', p.unit], ['kecil', SMALL_UNIT]].map(([v, l]) => (
+                            <button key={v} type="button" onClick={() => setItem(p.key, 'satuan', v)} aria-pressed={it.satuan === v}
+                              className={`px-2 py-0.5 rounded-md ${it.satuan === v ? 'bg-blue-600 text-white' : 'text-slate-500 hover:bg-slate-100'}`}>
+                              {l}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className={ITEM_GRID}>
+                        <div className="relative">
+                          <input inputMode="numeric" value={it.qty} onChange={(e) => setItem(p.key, 'qty', e.target.value)} placeholder="0"
+                            aria-label={`Jumlah ${unitLabel} ${p.label}`} className={`${box(qtyBad)} pl-2 pr-14 text-right`} />
+                          <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 pointer-events-none">{unitLabel}</span>
+                        </div>
+                        <div className="relative">
+                          <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
+                          <input inputMode="numeric" value={it.harga ? Number(it.harga).toLocaleString('id-ID') : ''}
+                            onChange={(e) => setItem(p.key, 'harga', e.target.value)} placeholder="0" aria-label={`Harga per ${p.unit} ${p.label}`}
+                            className={`${box(hargaBad)} pl-7 pr-2 text-right`} />
+                        </div>
                       </div>
                     </div>
+                    {warns.map((a) => (
+                      <div key={a.field} className="mt-1.5 flex items-start gap-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 rounded-lg px-2 py-1">
+                        <AlertTriangle size={13} className="mt-px shrink-0" /> {anomalyMessage(a, p)}
+                      </div>
+                    ))}
                   </div>
                 );
               })}
@@ -306,6 +368,52 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
           <Send size={18} /> {submitting ? 'MENGIRIM…' : online ? 'KIRIM SURVEI' : 'SIMPAN KE OUTBOX (OFFLINE)'}
         </button>
       </div>
+
+      {review && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Periksa sebelum kirim">
+          <div className="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl max-h-[90vh] flex flex-col">
+            <div className="p-4 border-b">
+              <div className="font-black text-slate-900">Periksa sebelum kirim</div>
+              <div className="text-xs text-slate-500">{customer.nama} · {filledCount} produk terisi</div>
+            </div>
+            <div className="p-4 overflow-y-auto space-y-2 text-sm">
+              {!filledCount && <div className="text-slate-500">Tidak ada produk yang diisi (toko tidak menjual produk). Catatan: {formData.catatan || '-'}</div>}
+              {PRODUCTS.filter((p) => itemFilled(payloadItems[p.key])).map((p) => {
+                const it = formData.items[p.key];
+                const unit = (it.satuan === 'kecil' ? 'pack/renteng' : p.unit).toLowerCase();
+                const warns = anomaliesOf(p.key);
+                return (
+                  <div key={p.key} className={`rounded-xl px-3 py-2 ${warns.length ? 'bg-amber-50 border border-amber-300' : 'bg-slate-50'}`}>
+                    <div><b>{splitPriceLabel(p.label).name}</b>: ambil <b>{Number(it.qty || 0).toLocaleString('id-ID')} {unit}</b>
+                      {it.harga ? <>, harga <b>{rp(it.harga)}</b> per {p.unit.toLowerCase()}</> : ', harga tidak diisi'}</div>
+                    {warns.map((a) => (
+                      <div key={a.field} className="mt-1 flex items-start gap-1.5 text-[11px] font-semibold text-amber-700">
+                        <AlertTriangle size={13} className="mt-px shrink-0" /> {anomalyMessage(a, p)}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="p-4 border-t space-y-3">
+              {anomalies.length > 0 && (
+                <label className="flex items-start gap-2 text-xs font-semibold text-amber-800">
+                  <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5" />
+                  Ada {anomalies.length} angka yang tidak biasa. Saya sudah cek ulang dan angkanya memang benar.
+                </label>
+              )}
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setReview(false)}
+                  className="flex-1 py-2.5 rounded-xl text-sm font-bold border border-slate-200 text-slate-700 hover:bg-slate-50">Perbaiki</button>
+                <button type="button" onClick={send} disabled={anomalies.length > 0 && !confirmed}
+                  className="flex-1 py-2.5 rounded-xl text-sm font-extrabold bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50">
+                  {online ? 'Ya, Kirim' : 'Ya, Simpan ke Outbox'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </form>
   );
 }

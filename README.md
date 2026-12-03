@@ -36,3 +36,10 @@ Akun dengan `superuser: true` di `PINS` (saat ini `admin-shp`) mendapat tab **Ke
 - Hapus = baris dipindah ke Tab **Arsip Hapus**. Untuk mengembalikan: Kelola Data → **ARSIP HAPUS** → **Pulihkan**. Setiap edit/hapus/pulihkan dicatat di Tab **Log Admin**.
 - Filter: status (Valid / Luar Radius / Tanpa Status) dan **ID GANDA**, yang menampilkan ID Pelanggan yang disurvei lebih dari sekali, dikelompokkan per ID.
 - Filter **ANOMALI** (juga ada di Data Gallery dan List Toko Sukses): isian produk yang janggal, yaitu Qty Ball/Ctn atau Pack/Rtg ≥ 1.000 (biasanya harga yang diketik di kolom Qty), atau harga di atas 5× / di bawah 1/5 harga acuan. Harga acuan adalah median harga produk itu dari semua hasil (minimal 20 sampel). Di modal Edit, kotak yang janggal ditandai merah dan tandanya hilang begitu angkanya dibetulkan.
+
+## Form survei: pencegahan salah input
+
+- Setiap produk hanya punya **satu kotak jumlah**. Satuan default-nya **Ball/Karton**, dan **Pack/Rtg** hanya dipilih bila toko tidak mengambil per Ball/Karton. Data tetap disimpan ke kolom Qty Ball/Ctn atau Qty Pack/Rtg seperti sebelumnya.
+- Angka harga eceran di nama produk (mis. "Teh Rio 1000") ditampilkan sebagai label terpisah ("eceran Rp 1.000"), supaya tidak ikut diketik.
+- Peringatan muncul langsung bila jumlah ≥ 1.000, atau harga > 5× / < 1/5 dari `refHarga` produk di `src/config.js`. Angka acuan saat ini adalah median hasil survei, dan bisa diganti dengan harga resmi.
+- Sebelum kirim, muncul ringkasan "Periksa sebelum kirim". Bila ada angka tidak biasa, surveyor harus mencentang konfirmasi dulu.
