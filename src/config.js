@@ -62,6 +62,7 @@ export const LS_KEYS = {
   outbox: 'cs_outbox_v1',
   master: 'cs_master_cache_v1',
   results: 'cs_results_cache_v1',
+  settings: 'cs_settings_cache_v1',
   surveyor: 'cs_surveyor_name',
   done: 'cs_done_ids_v1',
   role: 'cs_role',

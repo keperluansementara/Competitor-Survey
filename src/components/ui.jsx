@@ -69,10 +69,10 @@ export function AnomalyBadge({ list, onClick, className = '' }) {
 }
 
 /** Tombol filter "ANOMALI (n)". */
-export function AnomalyToggle({ active, count, onClick }) {
+export function AnomalyToggle({ active, count, onClick, qtyMax }) {
   return (
     <button onClick={onClick} aria-pressed={active}
-      title="Isian produk janggal: Qty ≥ 1.000, atau harga > 5× / < 1/5 harga acuan (median) produk itu"
+      title={`Isian produk janggal: Qty > ${Number(qtyMax).toLocaleString('id-ID')}, atau harga > 5× / < 1/5 harga acuan (median) produk itu`}
       className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider px-3 py-2 rounded-xl border ${
         active ? 'bg-rose-500 border-rose-500 text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
       <AlertTriangle size={14} /> ANOMALI ({count})

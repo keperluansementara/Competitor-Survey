@@ -3,13 +3,13 @@ import { driveThumb, formatDistance } from '../lib';
 import { AnomalyBadge, AnomalyToggle, Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, Segmented } from '../components/ui';
 import { anomalyIndex, filterByLocation, matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
 
-export default function Gallery({ results, search }) {
+export default function Gallery({ results, search, qtyMax }) {
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('newest');
   const [anomOnly, setAnomOnly] = useState(false);
   const [detail, setDetail] = useState(null);
   const closeDetail = useCallback(() => setDetail(null), []);
-  const { map: anomalies } = useMemo(() => anomalyIndex(results), [results]);
+  const { map: anomalies } = useMemo(() => anomalyIndex(results, qtyMax), [results, qtyMax]);
   const withPhoto = useMemo(() => results.filter((r) => r.foto), [results]);
   const anomCount = useMemo(() => withPhoto.filter((r) => anomalies.has(r)).length, [withPhoto, anomalies]);
   const rows = useMemo(
@@ -24,7 +24,7 @@ export default function Gallery({ results, search }) {
           <div className="flex flex-wrap gap-2">
             <Segmented value={sort} onChange={setSort} options={SORT_OPTIONS} />
             <Segmented value={filter} onChange={setFilter} options={[['all', 'SEMUA'], ['valid', 'VALID'], ['luar', 'LUAR RADIUS']]} />
-            <AnomalyToggle active={anomOnly} count={anomCount} onClick={() => setAnomOnly((v) => !v)} />
+            <AnomalyToggle qtyMax={qtyMax} active={anomOnly} count={anomCount} onClick={() => setAnomOnly((v) => !v)} />
           </div>
         } />
       {!rows.length && <Empty text={anomOnly ? 'Tidak ada data anomali.' : undefined} />}

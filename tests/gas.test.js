@@ -197,3 +197,26 @@ describe('administrator: arsip & pulihkan', () => {
     expect({ ...o.items['TICTAC 1000 PERBALL'] }).toEqual({ qty: 10, pack: 5, harga: 100000 });
   });
 });
+
+describe('pengaturan batas Qty anomali', () => {
+  const props = {};
+  const withProps = (fn) => () => {
+    const orig = gas.PropertiesService;
+    gas.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) };
+    try { fn(); } finally { gas.PropertiesService = orig; }
+  };
+  it('default 10.000 bila belum diatur atau isinya rusak', withProps(() => {
+    expect(gas.readSettings_().anomalyQtyMax).toBe(10000);
+    props.ANOMALY_QTY_MAX = 'abc';
+    expect(gas.readSettings_().anomalyQtyMax).toBe(10000);
+    props.ANOMALY_QTY_MAX = '5000';
+    expect(gas.readSettings_().anomalyQtyMax).toBe(5000);
+  }));
+  it('hanya menerima bilangan bulat 1 – 100 juta', () => {
+    expect(gas.validateSettings_({ anomalyQtyMax: 10000 })).toBe('');
+    expect(gas.validateSettings_({ anomalyQtyMax: 0 })).not.toBe('');
+    expect(gas.validateSettings_({ anomalyQtyMax: 1.5 })).not.toBe('');
+    expect(gas.validateSettings_({ anomalyQtyMax: 'x' })).not.toBe('');
+    expect(gas.validateSettings_({})).not.toBe('');
+  });
+});

@@ -37,8 +37,13 @@ export const duplicatesOnly = (rows, counts, order) =>
     .sort((a, b) => idKey(a).localeCompare(idKey(b)));
 
 // ---- Deteksi input anomali (mis. harga diketik di kolom Qty) ----
-/** Qty Ball/Ctn atau Pack/Rtg sebesar ini dianggap salah kolom (biasanya harga yang diketik di Qty). */
-export const QTY_MAX = 1000;
+/**
+ * Batas default Qty anomali di laporan: Qty Ball/Ctn atau Pack/Rtg DI ATAS angka ini ditandai (biasanya harga
+ * yang diketik di kolom Qty). Nilai aktif diatur admin di Kelola Data (disimpan di server, sama untuk semua user).
+ */
+export const QTY_MAX = 10000;
+/** Form survei memperingatkan surveyor lebih awal: jumlah ≥ 1.000. */
+export const FORM_QTY_MAX = 999;
 /** Harga dianggap anomali bila > FACTOR× atau < 1/FACTOR dari harga acuan (median) produk itu. */
 export const PRICE_FACTOR = 5;
 const MIN_PRICE_SAMPLES = 20;
@@ -64,13 +69,13 @@ export const priceRefs = (rows) => {
  * Daftar isian produk yang janggal: [{key, field: 'qty'|'pack'|'harga', value, reason}].
  * `items` = {produk: {qty, pack, harga}} (angka atau string angka); `refs` = hasil priceRefs.
  */
-export const itemAnomalies = (items, refs) => {
+export const itemAnomalies = (items, refs, qtyMax = QTY_MAX) => {
   const out = [];
   Object.entries(items || {}).forEach(([key, it]) => {
     if (!it) return;
     ['qty', 'pack'].forEach((field) => {
       const v = Number(it[field]);
-      if (v >= QTY_MAX) out.push({ key, field, value: v, reason: 'Qty terlalu besar (kemungkinan harga diisi di kolom Qty)' });
+      if (v > qtyMax) out.push({ key, field, value: v, reason: 'Qty terlalu besar (kemungkinan harga diisi di kolom Qty)' });
     });
     const h = Number(it.harga);
     const ref = refs?.[key];
@@ -90,11 +95,11 @@ export const anomalyText = (list) =>
   list.map((a) => `${LABEL[a.key] || a.key} · ${FIELD_LABEL[a.field]} ${fmtNum(a.value)}: ${a.reason}`).join('\n');
 
 /** Harga acuan + Map(baris → daftar anomali) untuk semua baris yang punya isian janggal. */
-export const anomalyIndex = (rows) => {
+export const anomalyIndex = (rows, qtyMax = QTY_MAX) => {
   const refs = priceRefs(rows);
   const map = new Map();
   rows.forEach((r) => {
-    const list = itemAnomalies(r.items, refs);
+    const list = itemAnomalies(r.items, refs, qtyMax);
     if (list.length) map.set(r, list);
   });
   return { refs, map };

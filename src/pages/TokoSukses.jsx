@@ -9,7 +9,7 @@ import { anomalyIndex, duplicatesOnly, filterByLocation, idCounts, matchSearch, 
 
 const idOf = (r) => String(r.idPelanggan ?? '').trim();
 
-export default function TokoSukses({ results, search, canExport = false }) {
+export default function TokoSukses({ results, search, qtyMax, canExport = false }) {
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('newest');
   const [dupOnly, setDupOnly] = useState(false);
@@ -18,7 +18,7 @@ export default function TokoSukses({ results, search, canExport = false }) {
   const closeDetail = useCallback(() => setDetail(null), []);
   const counts = useMemo(() => idCounts(results), [results]);
   const dupIds = useMemo(() => [...counts.values()].filter((n) => n > 1).length, [counts]);
-  const { map: anomalies } = useMemo(() => anomalyIndex(results), [results]);
+  const { map: anomalies } = useMemo(() => anomalyIndex(results, qtyMax), [results, qtyMax]);
   const rows = useMemo(() => {
     const base = results.filter((r) => filterByLocation(r, filter) && matchSearch(r, search) && (!anomOnly || anomalies.has(r)));
     return dupOnly ? duplicatesOnly(base, counts, sort) : sortByTime(base, sort);
@@ -40,7 +40,7 @@ export default function TokoSukses({ results, search, canExport = false }) {
                 dupOnly ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
               <Copy size={14} /> ID GANDA ({dupIds})
             </button>
-            <AnomalyToggle active={anomOnly} count={anomalies.size} onClick={() => setAnomOnly((v) => !v)} />
+            <AnomalyToggle qtyMax={qtyMax} active={anomOnly} count={anomalies.size} onClick={() => setAnomOnly((v) => !v)} />
             {canExport && (
               <button onClick={() => exportResultsCsv(rows)} disabled={!rows.length}
                 className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-extrabold tracking-wider px-4 py-2.5 rounded-xl shadow-lg shadow-emerald-500/30 disabled:opacity-50">

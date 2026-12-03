@@ -35,7 +35,7 @@ Akun dengan `superuser: true` di `PINS` (saat ini `admin-shp`) mendapat tab **Ke
 - Yang bisa diedit: Nama Surveyor, Status Lokasi, Alasan Lokasi, Promosi, Catatan, dan Qty/Harga produk. Identitas toko, koordinat, foto, dan TTD tidak bisa diedit.
 - Hapus = baris dipindah ke Tab **Arsip Hapus**. Untuk mengembalikan: Kelola Data → **ARSIP HAPUS** → **Pulihkan**. Setiap edit/hapus/pulihkan dicatat di Tab **Log Admin**.
 - Filter: status (Valid / Luar Radius / Tanpa Status) dan **ID GANDA**, yang menampilkan ID Pelanggan yang disurvei lebih dari sekali, dikelompokkan per ID.
-- Filter **ANOMALI** (juga ada di Data Gallery dan List Toko Sukses): isian produk yang janggal, yaitu Qty Ball/Ctn atau Pack/Rtg ≥ 1.000 (biasanya harga yang diketik di kolom Qty), atau harga di atas 5× / di bawah 1/5 harga acuan. Harga acuan adalah median harga produk itu dari semua hasil (minimal 20 sampel). Di modal Edit, kotak yang janggal ditandai merah dan tandanya hilang begitu angkanya dibetulkan.
+- Filter **ANOMALI** (juga ada di Data Gallery dan List Toko Sukses): isian produk yang janggal, yaitu Qty Ball/Ctn atau Pack/Rtg di atas batas Qty (default 10.000; diubah admin lewat tombol **BATAS QTY** di Kelola Data, disimpan di Script Properties `ANOMALY_QTY_MAX` dan berlaku untuk semua user), atau harga di atas 5× / di bawah 1/5 harga acuan. Harga acuan adalah median harga produk itu dari semua hasil (minimal 20 sampel). Di modal Edit, kotak yang janggal ditandai merah dan tandanya hilang begitu angkanya dibetulkan.
 
 ## Form survei: pencegahan salah input
 

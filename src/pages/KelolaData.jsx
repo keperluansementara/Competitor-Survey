@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Copy, KeyRound, Pencil, RotateCcw, ShieldCheck, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Copy, SlidersHorizontal, KeyRound, Pencil, RotateCcw, ShieldCheck, Trash2, X } from 'lucide-react';
 import { PRODUCTS } from '../config';
 import { adminRef, adminRequest } from '../lib';
 import { AnomalyBadge, AnomalyToggle, ChannelBadge, DupBadge, Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, ResultThumb, Segmented } from '../components/ui';
@@ -56,7 +56,7 @@ export const matchStatusFilter = (r, f) =>
     : f === 'luar' ? r.statusLokasi === 'DI LUAR RADIUS'
       : !STATUS_OPTIONS.includes(r.statusLokasi));
 
-export default function KelolaData({ results, search, onChanged, showToast }) {
+export default function KelolaData({ results, search, qtyMax, onSettings, onChanged, showToast }) {
   const [adminKey, setAdminKey] = useState(sessionKey);
   const [view, setView] = useState('aktif'); // aktif | arsip
   const [sort, setSort] = useState('newest');
@@ -71,7 +71,7 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
 
   const counts = useMemo(() => idCounts(results), [results]);
   const dupIds = useMemo(() => [...counts.values()].filter((n) => n > 1).length, [counts]);
-  const { refs, map: anomalies } = useMemo(() => anomalyIndex(results), [results]);
+  const { refs, map: anomalies } = useMemo(() => anomalyIndex(results, qtyMax), [results, qtyMax]);
   const rows = useMemo(() => {
     const base = results.filter((r) => matchStatusFilter(r, status) && matchSearch(r, search) && (!anomOnly || anomalies.has(r)));
     return dupOnly ? duplicatesOnly(base, counts, sort) : sortByTime(base, sort);
@@ -136,7 +136,12 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
                 dupOnly ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
               <Copy size={14} /> ID GANDA ({dupIds})
             </button>
-            <AnomalyToggle active={anomOnly} count={anomalies.size} onClick={() => resetPaging(setAnomOnly)(!anomOnly)} />
+            <AnomalyToggle qtyMax={qtyMax} active={anomOnly} count={anomalies.size} onClick={() => resetPaging(setAnomOnly)(!anomOnly)} />
+            <AnomalySetting qtyMax={qtyMax} onSave={async (n) => {
+              const json = await run('admin_settings', { settings: { anomalyQtyMax: n } }, 'Batas anomali tersimpan');
+              if (json) onSettings(json.settings?.anomalyQtyMax ?? n);
+              return !!json;
+            }} />
           </div>
           {!rows.length ? <Empty text={anomOnly ? 'Tidak ada data anomali.' : dupOnly ? 'Tidak ada ID pelanggan ganda.' : undefined} /> : (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
@@ -203,7 +208,7 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
         </>
       )}
       {editing && (
-        <EditModal row={editing} refs={refs} onClose={() => setEditing(null)}
+        <EditModal row={editing} refs={refs} qtyMax={qtyMax} onClose={() => setEditing(null)}
           onSave={async (changes, alasan) => {
             if (await mutate('admin_update', { ref: adminRef(editing), changes, alasan }, 'Perubahan tersimpan')) setEditing(null);
           }} />
@@ -215,6 +220,40 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
           }} />
       )}
       <ResultDetailModal row={detail} onClose={closeDetail} />
+    </div>
+  );
+}
+
+/** Pengaturan batas Qty anomali (berlaku untuk semua user; disimpan di server). */
+function AnomalySetting({ qtyMax, onSave }) {
+  const [open, setOpen] = useState(false);
+  const [val, setVal] = useState(String(qtyMax));
+  const [busy, setBusy] = useState(false);
+  const n = Number(val);
+  const valid = Number.isInteger(n) && n >= 1 && n <= 100000000;
+  if (!open) {
+    return (
+      <button onClick={() => { setVal(String(qtyMax)); setOpen(true); }} title="Ubah batas Qty anomali (berlaku untuk semua user)"
+        className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
+        <SlidersHorizontal size={14} /> BATAS QTY &gt; {Number(qtyMax).toLocaleString('id-ID')}
+      </button>
+    );
+  }
+  const save = async () => {
+    setBusy(true);
+    const ok = await onSave(n);
+    setBusy(false);
+    if (ok) setOpen(false);
+  };
+  return (
+    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-blue-300 bg-blue-50">
+      <span className="text-[11px] font-extrabold tracking-wider text-slate-600">ANOMALI BILA QTY &gt;</span>
+      <input inputMode="numeric" value={val} onChange={(e) => setVal(e.target.value.replace(/\D/g, ''))} aria-label="Batas Qty anomali"
+        onKeyDown={(e) => { if (e.key === 'Enter' && valid && !busy) save(); if (e.key === 'Escape') setOpen(false); }}
+        className="w-28 border border-slate-200 rounded-lg px-2 py-1 text-sm text-right focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      <button onClick={save} disabled={!valid || busy || n === qtyMax}
+        className="text-xs font-extrabold px-3 py-1 rounded-lg bg-blue-600 text-white disabled:opacity-50">{busy ? 'Menyimpan…' : 'Simpan'}</button>
+      <button onClick={() => setOpen(false)} className="text-xs font-bold px-2 py-1 rounded-lg text-slate-500 hover:bg-white">Batal</button>
     </div>
   );
 }
@@ -355,7 +394,7 @@ function Modal({ title, subtitle, onClose, children, footer }) {
   );
 }
 
-function EditModal({ row, refs, onClose, onSave }) {
+function EditModal({ row, refs, qtyMax, onClose, onSave }) {
   const [form, setForm] = useState(() => ({
     surveyor: row.surveyor || '', alasanLokasi: row.alasanLokasi || '', promosi: row.promosi || '', catatan: row.catatan || '',
     statusLokasi: STATUS_OPTIONS.includes(row.statusLokasi) ? row.statusLokasi : '',
@@ -366,7 +405,7 @@ function EditModal({ row, refs, onClose, onSave }) {
   const changes = useMemo(() => diffChanges(row, form), [row, form]);
   const changed = Object.keys(changes).length > 0;
   // Anomali dihitung dari isian form saat ini → tanda merah hilang begitu angka dibetulkan.
-  const anom = useMemo(() => itemAnomalies(form.items, refs), [form.items, refs]);
+  const anom = useMemo(() => itemAnomalies(form.items, refs, qtyMax), [form.items, refs, qtyMax]);
   const anomOf = (key, f) => anom.find((a) => a.key === key && a.field === f);
   const setItem = (key, f, v) => setForm((s) => ({ ...s, items: { ...s.items, [key]: { ...s.items[key], [f]: digits(v) } } }));
   const save = async () => {

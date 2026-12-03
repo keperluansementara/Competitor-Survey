@@ -211,11 +211,14 @@ export const adminRequest = async (type, adminKey, body = {}) => {
 export const adminRef = (r) =>
   r.submissionId ? { submissionId: r.submissionId } : { row: r.row, idPelanggan: r.idPelanggan, tglSurvei: r.tglSurvei };
 
-/** Ambil semua hasil survei dari Tab "Report Hasil Survei" (tanpa Base64, hanya link Drive). */
+/**
+ * Ambil semua hasil survei dari Tab "Report Hasil Survei" (tanpa Base64, hanya link Drive) + pengaturan aplikasi.
+ * Server lama tanpa `settings` → settings = {}.
+ */
 export const fetchResults = async () => {
   const json = await fetchJson(`${GAS_URL}?action=results`, {}, GET_TIMEOUT_MS);
   if (json.status !== 'success') throw new Error(json.message || 'Gagal memuat hasil');
-  return json.data;
+  return { data: json.data, settings: json.settings || {} };
 };
 
 /** Daftar surveyor dari tab "Surveyor" ([{nama, workplace}]). Endpoint lama/belum ada → []. */

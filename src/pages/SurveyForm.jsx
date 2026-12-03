@@ -3,7 +3,7 @@ import { AlertTriangle, Camera, CheckCircle2, ChevronLeft, Crosshair, Navigation
 import { MAX_DISTANCE_M, PRODUCT_CATEGORIES, PRODUCTS } from '../config';
 import { formatDateTime, getCurrentPosition, gmapsRoute, haversine, itemFilled, postToGas, surveyorsForDepo, uuid, watermarkImage } from '../lib';
 import { MiniMap, SignaturePad } from '../components/ui';
-import { itemAnomalies } from './resultFilters';
+import { FORM_QTY_MAX, itemAnomalies } from './resultFilters';
 
 // Kolom input produk: Jumlah (satu satuan yang dipilih) | Harga per Ball/Ctn (header & baris memakai grid yang sama)
 const ITEM_GRID = 'grid grid-cols-[1fr_1.3fr] gap-2 sm:w-[19rem]';
@@ -117,7 +117,7 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
     () => Object.fromEntries(PRODUCTS.map((p) => [p.key, toPayloadItem(formData.items[p.key])])),
     [formData.items]
   );
-  const anomalies = useMemo(() => itemAnomalies(payloadItems, PRICE_REFS), [payloadItems]);
+  const anomalies = useMemo(() => itemAnomalies(payloadItems, PRICE_REFS, FORM_QTY_MAX), [payloadItems]);
   const anomaliesOf = (key) => anomalies.filter((a) => a.key === key);
   const filledCount = PRODUCTS.filter((p) => itemFilled(payloadItems[p.key])).length;
   const missingQty = (it) => it.harga && !it.qty;

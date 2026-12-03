@@ -103,7 +103,8 @@ var MAX_TEXT_LENGTH = 2000;
 function doGet(e) {
   try {
     var action = e && e.parameter ? e.parameter.action : '';
-    if (action === 'results') return jsonOut_({ status: 'success', data: readResults_() });
+    if (action === 'results') return jsonOut_({ status: 'success', data: readResults_(), settings: readSettings_() });
+    if (action === 'settings') return jsonOut_({ status: 'success', settings: readSettings_() });
     if (action === 'surveyors') return jsonOut_({ status: 'success', data: readSurveyors_() });
     return jsonOut_({ status: 'success', message: 'Competitor-Survey API aktif' });
   } catch (err) {
@@ -223,11 +224,44 @@ var ADMIN_EDITABLE = {
 };
 var STATUS_LOKASI_VALUES = ['VALID', 'DI LUAR RADIUS'];
 
+// ---- Pengaturan aplikasi (Script Properties), diubah admin dari tab Kelola Data ----
+// Batas Qty anomali: isian Qty Ball/Ctn atau Pack/Rtg di ATAS angka ini ditandai ANOMALI di laporan.
+var ANOMALY_QTY_PROP = 'ANOMALY_QTY_MAX';
+var ANOMALY_QTY_DEFAULT = 10000;
+var ANOMALY_QTY_LIMIT = 100000000;
+
+function readSettings_() {
+  var raw = PropertiesService.getScriptProperties().getProperty(ANOMALY_QTY_PROP);
+  var n = Number(raw);
+  return { anomalyQtyMax: raw && isFinite(n) && n >= 1 ? Math.floor(n) : ANOMALY_QTY_DEFAULT };
+}
+
+/** '' jika valid; selain itu pesan kesalahan. */
+function validateSettings_(s) {
+  var n = Number(s && s.anomalyQtyMax);
+  if (!isFinite(n) || n !== Math.floor(n) || n < 1 || n > ANOMALY_QTY_LIMIT) {
+    return 'Batas Qty anomali harus bilangan bulat 1 – ' + ANOMALY_QTY_LIMIT;
+  }
+  return '';
+}
+
+function saveSettings_(s, alasan) {
+  var invalid = validateSettings_(s);
+  if (invalid) return jsonOut_({ status: 'error', message: invalid });
+  var before = readSettings_().anomalyQtyMax;
+  var after = Number(s.anomalyQtyMax);
+  PropertiesService.getScriptProperties().setProperty(ANOMALY_QTY_PROP, String(after));
+  adminLogSheet_().appendRow([now_(), 'PENGATURAN', '-', '-', '-',
+    text_('Batas Qty anomali: "' + before + '" → "' + after + '"'), text_(alasan)]);
+  return jsonOut_({ status: 'success', message: 'Pengaturan tersimpan', settings: readSettings_() });
+}
+
 function handleAdmin_(data) {
   var denied = checkAdminKey_(data.adminKey);
   if (denied) return jsonOut_({ status: 'error', message: denied, auth: false });
   if (data.type === 'admin_check') return jsonOut_({ status: 'success', message: 'Kunci admin valid' });
   if (data.type === 'admin_archive') return jsonOut_({ status: 'success', data: readArchive_() });
+  if (data.type === 'admin_settings') return withLock_(function () { return saveSettings_(data.settings || {}, data.alasan); });
   if (data.type === 'admin_restore') return withLock_(function () { return restoreFromArchive_(data.ref || {}); });
   if (data.type !== 'admin_update' && data.type !== 'admin_delete') {
     return jsonOut_({ status: 'error', message: 'Aksi admin tidak dikenal' });
@@ -389,7 +423,7 @@ function restoreFromArchive_(ref) {
 }
 
 /** cells: null untuk HAPUS, atau [{col, value}] untuk EDIT. */
-function logAdmin_(aksi, before, cells, alasan) {
+function adminLogSheet_() {
   var ss = openSpreadsheet_();
   var sheet = ss.getSheetByName(ADMIN_LOG_SHEET);
   if (!sheet) {
@@ -397,6 +431,11 @@ function logAdmin_(aksi, before, cells, alasan) {
     sheet.getRange(1, 1, 1, 7).setValues([['Waktu', 'Aksi', 'ID Pelanggan', 'Nama Pelanggan', 'Submission ID', 'Perubahan', 'Alasan']]).setFontWeight('bold');
     sheet.setFrozenRows(1);
   }
+  return sheet;
+}
+
+function logAdmin_(aksi, before, cells, alasan) {
+  var sheet = adminLogSheet_();
   var col = function (name) { return HEADERS.indexOf(name); };
   var diff = [];
   (cells || []).forEach(function (c) {

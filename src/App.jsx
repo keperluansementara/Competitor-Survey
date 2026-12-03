@@ -14,6 +14,7 @@ import OutboxPanel from './components/OutboxPanel';
 import Login from './pages/Login';
 import ListValidasi from './pages/ListValidasi';
 import SurveyForm from './pages/SurveyForm';
+import { QTY_MAX } from './pages/resultFilters';
 
 // Halaman yang jarang dibuka / berat (Leaflet) dimuat terpisah agar layar awal di HP lebih cepat
 const MapPage = lazy(() => import('./pages/MapPage'));
@@ -64,7 +65,18 @@ export default function App() {
   const [customers, setCustomers] = useState(() => lsGet(LS_KEYS.master, []));
   const [masterMsg, setMasterMsg] = useState('');
   const [loading, setLoading] = useState(true);
-  const [results, setResults] = useState(() => lsGet(LS_KEYS.results, []));
+  // Cache rusak/format lain (bukan array) diabaikan agar aplikasi tidak crash saat dibuka
+  const [results, setResults] = useState(() => {
+    const cached = lsGet(LS_KEYS.results, []);
+    return Array.isArray(cached) ? cached : [];
+  });
+  // Pengaturan dari server (batas Qty anomali); cache lokal agar tetap berlaku saat offline
+  const [settings, setSettings] = useState(() => lsGet(LS_KEYS.settings, {}) || {});
+  const qtyMax = Number(settings.anomalyQtyMax) || QTY_MAX;
+  const updateSettings = useCallback((s) => {
+    setSettings(s);
+    lsSet(LS_KEYS.settings, s);
+  }, []);
   const [refreshing, setRefreshing] = useState(false);
 
   const [online, setOnline] = useState(navigator.onLine);
@@ -119,16 +131,17 @@ export default function App() {
   const refreshResults = useCallback(async () => {
     if (!GAS_READY || !navigator.onLine) return;
     try {
-      const data = await fetchResults();
+      const { data, settings: s } = await fetchResults();
       setResults(data);
       lsSet(LS_KEYS.results, data);
+      if (s.anomalyQtyMax) updateSettings(s);
       // Server = sumber kebenaran: status "terkirim" lokal tidak dibutuhkan lagi (data yang dihapus di sheet ikut hilang)
       setLocalDone({});
       lsSet(LS_KEYS.done, {});
     } catch (err) {
       console.warn('Gagal memuat hasil survei', err);
     }
-  }, []);
+  }, [updateSettings]);
 
   const refreshSurveyors = useCallback(async () => {
     if (!GAS_READY || !navigator.onLine) return;
@@ -293,12 +306,13 @@ export default function App() {
     content = {
       list: <ListValidasi key={activeRegion + activeDepo} customers={scopedCustomers} statusById={statusById} search={search} onSelect={setSelected} />,
       map: <MapPage key={activeRegion + activeDepo} customers={scopedCustomers} statusById={statusById} search={search} onSelect={setSelected} />,
-      gallery: <Gallery results={scopedResults} search={search} />,
-      sukses: <TokoSukses results={scopedResults} search={search} canExport={EXPORT_ROLES.includes(role)} />,
+      gallery: <Gallery results={scopedResults} search={search} qtyMax={qtyMax} />,
+      sukses: <TokoSukses results={scopedResults} search={search} qtyMax={qtyMax} canExport={EXPORT_ROLES.includes(role)} />,
       dashboard: <Dashboard customers={scopedCustomers} results={scopedResults} />,
       about: <About />,
       feedback: <Feedback role={role} surveyor={surveyor} />,
-      kelola: <KelolaData results={scopedResults} search={search} onChanged={refreshResults} showToast={showToast} />,
+      kelola: <KelolaData results={scopedResults} search={search} qtyMax={qtyMax}
+        onSettings={(n) => updateSettings({ ...settings, anomalyQtyMax: n })} onChanged={refreshResults} showToast={showToast} />,
     }[page];
   }
   const showSearch = !selected && SEARCH_PLACEHOLDER[page];
