@@ -89,25 +89,23 @@ export const MASTER_COLS = {
 // Urutan array = urutan kolom harga di Tab "Report Hasil Survei" (jangan diubah urutannya).
 // `cat` = grouping di form survei & market share Dashboard. Boleh diganti / ditambah kategori baru
 // (mis. 'Biskuit'); urutan grup mengikuti kemunculan pertama kategori di daftar ini.
-// `refHarga` = harga acuan per Ball/Ctn (median hasil survei per 3 Des 2026). Form survei memberi peringatan bila
-// harga > 5x atau < 1/5 dari angka ini. Ganti dengan harga resmi bila ada.
 export const PRODUCTS = [
-  { key: 'TICTAC 1000 PERBALL', label: 'TicTac 1000', unit: 'Ball', cat: 'Snack', refHarga: 49000 },
-  { key: 'SUKRO OVEN 1000 PERBALL', label: 'Sukro Oven 1000', unit: 'Ball', cat: 'Snack', refHarga: 49000 },
-  { key: 'ROMA MALKIST 1000 ALL SATUAN KARTON', label: 'Roma Malkist 1000 (All)', unit: 'Karton', cat: 'Snack', refHarga: 102000 },
-  { key: 'ASTOR SINGLE 1000 PERKARTON', label: 'Astor Single 1000', unit: 'Karton', cat: 'Snack', refHarga: 132500 },
-  { key: 'FRENCH FRIES 2000 PERKARTON', label: 'French Fries 2000', unit: 'Karton', cat: 'Snack', refHarga: 102000 },
-  { key: 'TARO 2000 PERKARTON', label: 'Taro 2000', unit: 'Karton', cat: 'Snack', refHarga: 96500 },
-  { key: 'TEH RIO 1000 PERKARTON', label: 'Teh Rio 1000', unit: 'Karton', cat: 'Minuman', refHarga: 19000 },
-  { key: 'TEH GELAS 1000 PERKARTON', label: 'Teh Gelas 1000', unit: 'Karton', cat: 'Minuman', refHarga: 19000 },
-  { key: 'ALE-ALE 1000 PERKARTON', label: 'Ale-Ale 1000', unit: 'Karton', cat: 'Minuman', refHarga: 19000 },
-  { key: 'LA VONTEA 1000 PERKARTON', label: 'La Vontea 1000', unit: 'Karton', cat: 'Minuman', refHarga: 19000 },
-  { key: 'SEMESTA TEH 1000 PEKARTON', label: 'Semesta Teh 1000', unit: 'Karton', cat: 'Minuman', refHarga: 19000 },
-  { key: 'BONTEH MATCHA RTS 2000 PERKARTON', label: 'Bonteh Matcha RTS 2000', unit: 'Karton', cat: 'Minuman', refHarga: 152000 },
-  { key: 'BENG-BENG DRINK RTS 2000 PERKARTON', label: 'Beng-Beng Drink RTS 2000', unit: 'Karton', cat: 'Minuman', refHarga: 160000 },
-  { key: 'SUKRO 1000 PERBALL', label: 'Sukro 1000', unit: 'Ball', cat: 'Snack', refHarga: 49000 },
-  { key: 'POTABEE 2000 PERKARTON', label: 'Potabee 2000', unit: 'Karton', cat: 'Snack', refHarga: 100000 },
-  { key: 'OLALA 1000 PERKARTON', label: 'Olala 1000', unit: 'Karton', cat: 'Minuman', refHarga: 19000 },
+  { key: 'TICTAC 1000 PERBALL', label: 'TicTac 1000', unit: 'Ball', cat: 'Snack' },
+  { key: 'SUKRO OVEN 1000 PERBALL', label: 'Sukro Oven 1000', unit: 'Ball', cat: 'Snack' },
+  { key: 'ROMA MALKIST 1000 ALL SATUAN KARTON', label: 'Roma Malkist 1000 (All)', unit: 'Karton', cat: 'Snack' },
+  { key: 'ASTOR SINGLE 1000 PERKARTON', label: 'Astor Single 1000', unit: 'Karton', cat: 'Snack' },
+  { key: 'FRENCH FRIES 2000 PERKARTON', label: 'French Fries 2000', unit: 'Karton', cat: 'Snack' },
+  { key: 'TARO 2000 PERKARTON', label: 'Taro 2000', unit: 'Karton', cat: 'Snack' },
+  { key: 'TEH RIO 1000 PERKARTON', label: 'Teh Rio 1000', unit: 'Karton', cat: 'Minuman' },
+  { key: 'TEH GELAS 1000 PERKARTON', label: 'Teh Gelas 1000', unit: 'Karton', cat: 'Minuman' },
+  { key: 'ALE-ALE 1000 PERKARTON', label: 'Ale-Ale 1000', unit: 'Karton', cat: 'Minuman' },
+  { key: 'LA VONTEA 1000 PERKARTON', label: 'La Vontea 1000', unit: 'Karton', cat: 'Minuman' },
+  { key: 'SEMESTA TEH 1000 PEKARTON', label: 'Semesta Teh 1000', unit: 'Karton', cat: 'Minuman' },
+  { key: 'BONTEH MATCHA RTS 2000 PERKARTON', label: 'Bonteh Matcha RTS 2000', unit: 'Karton', cat: 'Minuman' },
+  { key: 'BENG-BENG DRINK RTS 2000 PERKARTON', label: 'Beng-Beng Drink RTS 2000', unit: 'Karton', cat: 'Minuman' },
+  { key: 'SUKRO 1000 PERBALL', label: 'Sukro 1000', unit: 'Ball', cat: 'Snack' },
+  { key: 'POTABEE 2000 PERKARTON', label: 'Potabee 2000', unit: 'Karton', cat: 'Snack' },
+  { key: 'OLALA 1000 PERKARTON', label: 'Olala 1000', unit: 'Karton', cat: 'Minuman' },
 ];
 
 export const PRODUCT_CATEGORIES = [...new Set(PRODUCTS.map((p) => p.cat))];

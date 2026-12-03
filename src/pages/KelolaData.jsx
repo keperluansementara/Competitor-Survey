@@ -404,7 +404,7 @@ function EditModal({ row, qtyMax, onClose, onSave }) {
   const changes = useMemo(() => diffChanges(row, form), [row, form]);
   const changed = Object.keys(changes).length > 0;
   // Anomali dihitung dari isian form saat ini → tanda merah hilang begitu angka dibetulkan.
-  const anom = useMemo(() => itemAnomalies(form.items, null, qtyMax), [form.items, qtyMax]);
+  const anom = useMemo(() => itemAnomalies(form.items, qtyMax), [form.items, qtyMax]);
   const anomOf = (key, f) => anom.find((a) => a.key === key && a.field === f);
   const setItem = (key, f, v) => setForm((s) => ({ ...s, items: { ...s.items, [key]: { ...s.items[key], [f]: digits(v) } } }));
   const save = async () => {

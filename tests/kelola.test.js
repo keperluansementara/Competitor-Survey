@@ -87,17 +87,12 @@ describe('deteksi anomali isian produk', () => {
     expect(map.get(b).map((x) => x.field)).toEqual(['qty']);
     expect(anomalyIndex([b], 50000).map.size).toBe(0);
   });
-  it('menandai qty mirip harga dan harga di luar 5× acuan', () => {
-    const refs = { A: 20000 };
-    expect(itemAnomalies({ A: { qty: 5, pack: '', harga: 20000 } }, refs)).toEqual([]);
-    const list = itemAnomalies({ A: { qty: '48000', pack: 10001, harga: 22800000 } }, refs);
-    expect(list.map((a) => a.field)).toEqual(['qty', 'pack', 'harga']);
-    // default laporan: > 10.000; batas bisa diubah
-    expect(itemAnomalies({ A: { qty: 10000 } }, refs)).toEqual([]);
-    expect(itemAnomalies({ A: { qty: 1000 } }, refs, 999)).toHaveLength(1);
-    expect(itemAnomalies({ A: { qty: 2, harga: 3000 } }, refs)[0].reason).toMatch(/rendah/);
-  });
-  it('tanpa acuan harga tidak dinilai', () => {
-    expect(itemAnomalies({ B: { qty: 1, harga: 99999999 } }, {})).toEqual([]);
+  it('menandai Qty Ball/Ctn & Pack/Rtg di atas batas; harga tidak pernah dinilai', () => {
+    expect(itemAnomalies({ A: { qty: 5, pack: '', harga: 99999999 } })).toEqual([]);
+    const list = itemAnomalies({ A: { qty: '48000', pack: 10001, harga: 22800000 } });
+    expect(list.map((a) => a.field)).toEqual(['qty', 'pack']);
+    // default laporan: > 10.000; batas bisa diubah (form survei memakai 999 → mulai 1.000)
+    expect(itemAnomalies({ A: { qty: 10000 } })).toEqual([]);
+    expect(itemAnomalies({ A: { qty: 1000 } }, 999)).toHaveLength(1);
   });
 });

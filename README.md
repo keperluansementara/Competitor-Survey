@@ -41,5 +41,5 @@ Akun dengan `superuser: true` di `PINS` (saat ini `admin-shp`) mendapat tab **Ke
 
 - Setiap produk hanya punya **satu kotak jumlah**. Satuan default-nya **Ball/Karton**, dan **Pack/Rtg** hanya dipilih bila toko tidak mengambil per Ball/Karton. Data tetap disimpan ke kolom Qty Ball/Ctn atau Qty Pack/Rtg seperti sebelumnya.
 - Angka harga eceran di nama produk (mis. "Teh Rio 1000") ditampilkan sebagai label terpisah ("eceran Rp 1.000"), supaya tidak ikut diketik.
-- Peringatan muncul langsung bila jumlah ≥ 1.000, atau harga > 5× / < 1/5 dari `refHarga` produk di `src/config.js`. Angka acuan saat ini adalah median hasil survei, dan bisa diganti dengan harga resmi.
+- Peringatan muncul langsung bila jumlah ≥ 1.000 (kemungkinan harga diketik di kolom jumlah). Harga tidak diperiksa.
 - Sebelum kirim, muncul ringkasan "Periksa sebelum kirim". Bila ada angka tidak biasa, surveyor harus mencentang konfirmasi dulu.

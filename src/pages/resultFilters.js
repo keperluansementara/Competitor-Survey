@@ -44,13 +44,11 @@ export const duplicatesOnly = (rows, counts, order) =>
 export const QTY_MAX = 10000;
 /** Form survei memperingatkan surveyor lebih awal: jumlah ≥ 1.000. */
 export const FORM_QTY_MAX = 999;
-/** Harga dianggap anomali bila > FACTOR× atau < 1/FACTOR dari harga acuan (median) produk itu. */
-export const PRICE_FACTOR = 5;
 /**
- * Daftar isian produk yang janggal: [{key, field: 'qty'|'pack'|'harga', value, reason}].
- * `items` = {produk: {qty, pack, harga}} (angka atau string angka); `refs` = {produk: harga acuan} (null → harga tidak dinilai).
+ * Daftar isian Qty yang janggal (Qty Ball/Ctn atau Pack/Rtg > qtyMax): [{key, field: 'qty'|'pack', value, reason}].
+ * `items` = {produk: {qty, pack, harga}} (angka atau string angka). Harga tidak dinilai.
  */
-export const itemAnomalies = (items, refs, qtyMax = QTY_MAX) => {
+export const itemAnomalies = (items, qtyMax = QTY_MAX) => {
   const out = [];
   Object.entries(items || {}).forEach(([key, it]) => {
     if (!it) return;
@@ -58,12 +56,6 @@ export const itemAnomalies = (items, refs, qtyMax = QTY_MAX) => {
       const v = Number(it[field]);
       if (v > qtyMax) out.push({ key, field, value: v, reason: 'Qty terlalu besar (kemungkinan harga diisi di kolom Qty)' });
     });
-    const h = Number(it.harga);
-    const ref = refs?.[key];
-    if (h > 0 && ref) {
-      if (h > ref * PRICE_FACTOR) out.push({ key, field: 'harga', value: h, reason: 'Harga terlalu tinggi (kemungkinan total, bukan per Ball/Ctn)' });
-      else if (h < ref / PRICE_FACTOR) out.push({ key, field: 'harga', value: h, reason: 'Harga terlalu rendah (kemungkinan harga per Pack/Rtg atau Qty)' });
-    }
   });
   return out;
 };
@@ -76,13 +68,12 @@ export const anomalyText = (list) =>
   list.map((a) => `${LABEL[a.key] || a.key} · ${FIELD_LABEL[a.field]} ${fmtNum(a.value)}: ${a.reason}`).join('\n');
 
 /**
- * Map(baris → daftar anomali) untuk status ANOMALI di laporan. Hanya melihat isian Qty Ball/Ctn dan Pack/Rtg;
- * harga tidak dinilai di laporan (peringatan harga hanya ada di form survei).
+ * Map(baris → daftar anomali) untuk status ANOMALI di laporan. Hanya melihat isian Qty Ball/Ctn dan Pack/Rtg.
  */
 export const anomalyIndex = (rows, qtyMax = QTY_MAX) => {
   const map = new Map();
   rows.forEach((r) => {
-    const list = itemAnomalies(r.items, null, qtyMax);
+    const list = itemAnomalies(r.items, qtyMax);
     if (list.length) map.set(r, list);
   });
   return { map };

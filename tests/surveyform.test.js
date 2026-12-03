@@ -13,11 +13,9 @@ describe('form survei: satu satuan jumlah', () => {
     expect(splitPriceLabel('Roma Malkist 1000 (All)')).toEqual({ name: 'Roma Malkist (All)', price: 1000 });
     expect(splitPriceLabel('Beng-Beng Drink RTS 2000')).toEqual({ name: 'Beng-Beng Drink RTS', price: 2000 });
   });
-  it('semua produk punya harga acuan dan pesan peringatan yang jelas', () => {
-    expect(PRODUCTS.every((p) => p.refHarga > 0)).toBe(true);
+  it('pesan peringatan jumlah menyebut satuan yang dipilih', () => {
     const rio = PRODUCTS.find((p) => p.label === 'Teh Rio 1000');
-    expect(anomalyMessage({ field: 'pack', value: 1000 }, rio)).toMatch(/bukan harga/);
-    expect(anomalyMessage({ field: 'harga', value: 22800000 }, rio)).toMatch(/bukan total/);
-    expect(anomalyMessage({ field: 'harga', value: 1000 }, rio)).toMatch(/per pack/);
+    expect(anomalyMessage({ field: 'pack', value: 1000 }, rio)).toBe('1.000 pack/renteng? Kolom ini jumlah barang yang diambil, bukan harga.');
+    expect(anomalyMessage({ field: 'qty', value: 19800 }, rio)).toMatch(/^19\.800 karton\?/);
   });
 });

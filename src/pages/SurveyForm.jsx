@@ -8,8 +8,6 @@ import { FORM_QTY_MAX, itemAnomalies } from './resultFilters';
 // Kolom input produk: Jumlah (satu satuan yang dipilih) | Harga per Ball/Ctn (header & baris memakai grid yang sama)
 const ITEM_GRID = 'grid grid-cols-[1fr_1.3fr] gap-2 sm:w-[19rem]';
 const SMALL_UNIT = 'Pack/Rtg';
-// Harga acuan per produk (config) → dipakai untuk peringatan harga; berfungsi juga saat offline.
-const PRICE_REFS = Object.fromEntries(PRODUCTS.filter((p) => p.refHarga).map((p) => [p.key, p.refHarga]));
 const rp = (v) => `Rp ${Number(v).toLocaleString('id-ID')}`;
 
 /** "Teh Rio 1000" → {name: 'Teh Rio', price: 1000}: angka harga eceran dipisah dari nama agar tidak ikut diketik. */
@@ -28,15 +26,10 @@ export const toPayloadItem = (it) => {
   return { qty: small ? '' : num(it.qty), pack: small ? num(it.qty) : '', harga: num(it.harga) };
 };
 
-/** Pesan peringatan yang mudah dipahami surveyor untuk satu anomali. */
+/** Pesan peringatan yang mudah dipahami surveyor untuk jumlah yang janggal. */
 export const anomalyMessage = (a, p) => {
-  if (a.field !== 'harga') {
-    const unit = a.field === 'pack' ? 'pack/renteng' : p.unit.toLowerCase();
-    return `${Number(a.value).toLocaleString('id-ID')} ${unit}? Kolom ini jumlah barang yang diambil, bukan harga.`;
-  }
-  const ref = PRICE_REFS[p.key];
-  const hint = a.value > ref ? 'bukan total belanja' : 'bukan harga per pack/pcs';
-  return `${rp(a.value)} per ${p.unit.toLowerCase()}? Harga umumnya ±${rp(ref)}. Pastikan harga 1 ${p.unit.toLowerCase()}, ${hint}.`;
+  const unit = a.field === 'pack' ? 'pack/renteng' : p.unit.toLowerCase();
+  return `${Number(a.value).toLocaleString('id-ID')} ${unit}? Kolom ini jumlah barang yang diambil, bukan harga.`;
 };
 
 const makeInitialForm = () => ({
@@ -117,7 +110,7 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
     () => Object.fromEntries(PRODUCTS.map((p) => [p.key, toPayloadItem(formData.items[p.key])])),
     [formData.items]
   );
-  const anomalies = useMemo(() => itemAnomalies(payloadItems, PRICE_REFS, FORM_QTY_MAX), [payloadItems]);
+  const anomalies = useMemo(() => itemAnomalies(payloadItems, FORM_QTY_MAX), [payloadItems]);
   const anomaliesOf = (key) => anomalies.filter((a) => a.key === key);
   const filledCount = PRODUCTS.filter((p) => itemFilled(payloadItems[p.key])).length;
   const missingQty = (it) => it.harga && !it.qty;
@@ -280,8 +273,7 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
                 const unitLabel = small ? SMALL_UNIT : p.unit;
                 const { name, price } = splitPriceLabel(p.label);
                 const warns = anomaliesOf(p.key);
-                const qtyBad = missingQty(it) || warns.some((a) => a.field !== 'harga');
-                const hargaBad = warns.some((a) => a.field === 'harga');
+                const qtyBad = missingQty(it) || warns.length > 0;
                 const box = (bad) => `w-full border rounded-lg py-1.5 text-sm focus:outline-none focus:ring-2 ${
                   bad ? 'border-amber-400 bg-amber-50 focus:ring-amber-500' : 'border-slate-200 focus:ring-blue-500'}`;
                 return (
@@ -311,7 +303,7 @@ export default function SurveyForm({ customer, surveyor, setSurveyor, surveyors 
                           <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">Rp</span>
                           <input inputMode="numeric" value={it.harga ? Number(it.harga).toLocaleString('id-ID') : ''}
                             onChange={(e) => setItem(p.key, 'harga', e.target.value)} placeholder="0" aria-label={`Harga per ${p.unit} ${p.label}`}
-                            className={`${box(hargaBad)} pl-7 pr-2 text-right`} />
+                            className={`${box(false)} pl-7 pr-2 text-right`} />
                         </div>
                       </div>
                     </div>
