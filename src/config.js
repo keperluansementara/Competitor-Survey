@@ -27,6 +27,7 @@ export const GAS_READY = !GAS_URL.includes('GANTI_DENGAN');
 // Catatan: PIN dicek di sisi browser — ini pembatas akses menu, bukan pengamanan data.
 export const PINS = {
   'admin-shp': { role: 'admin', region: '', superuser: true },
+  'admin-area2': { role: 'admin', region: '' },
   'user-jatakalbar': { role: 'surveyor', region: 'JATAKALBAR' },
   'admin-jatakalbar': { role: 'admin', region: 'JATAKALBAR' },
   'user-jabobeka': { role: 'surveyor', region: 'JABOBEKA' },
