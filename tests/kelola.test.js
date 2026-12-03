@@ -76,13 +76,16 @@ describe('Kelola Data: diffChanges', () => {
   });
 });
 
-import { itemAnomalies, priceRefs } from '../src/pages/resultFilters';
+import { anomalyIndex, itemAnomalies } from '../src/pages/resultFilters';
 
 describe('deteksi anomali isian produk', () => {
-  const rows = Array.from({ length: 25 }, (_, i) => ({ items: { A: { qty: 5, pack: 0, harga: 19000 + (i % 3) * 500 } } }));
-  it('priceRefs = median, butuh minimal 20 sampel', () => {
-    expect(priceRefs(rows).A).toBe(19500);
-    expect(priceRefs(rows.slice(0, 5)).A).toBeUndefined();
+  it('status ANOMALI laporan hanya dari Qty, harga tidak dinilai', () => {
+    const a = { items: { A: { qty: 5, pack: '', harga: 99999999 } } };
+    const b = { items: { A: { qty: 48000, pack: '', harga: 19000 } } };
+    const { map } = anomalyIndex([a, b]);
+    expect(map.has(a)).toBe(false);
+    expect(map.get(b).map((x) => x.field)).toEqual(['qty']);
+    expect(anomalyIndex([b], 50000).map.size).toBe(0);
   });
   it('menandai qty mirip harga dan harga di luar 5× acuan', () => {
     const refs = { A: 20000 };

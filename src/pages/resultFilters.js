@@ -46,28 +46,9 @@ export const QTY_MAX = 10000;
 export const FORM_QTY_MAX = 999;
 /** Harga dianggap anomali bila > FACTOR× atau < 1/FACTOR dari harga acuan (median) produk itu. */
 export const PRICE_FACTOR = 5;
-const MIN_PRICE_SAMPLES = 20;
-
-/** Harga acuan per produk = median harga > 0 di semua hasil. Produk dengan sampel < 20 tidak punya acuan. */
-export const priceRefs = (rows) => {
-  const byKey = {};
-  rows.forEach((r) => Object.entries(r.items || {}).forEach(([k, it]) => {
-    const h = Number(it?.harga);
-    if (h > 0) (byKey[k] ??= []).push(h);
-  }));
-  const refs = {};
-  Object.entries(byKey).forEach(([k, a]) => {
-    if (a.length < MIN_PRICE_SAMPLES) return;
-    a.sort((x, y) => x - y);
-    const mid = a.length >> 1;
-    refs[k] = a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
-  });
-  return refs;
-};
-
 /**
  * Daftar isian produk yang janggal: [{key, field: 'qty'|'pack'|'harga', value, reason}].
- * `items` = {produk: {qty, pack, harga}} (angka atau string angka); `refs` = hasil priceRefs.
+ * `items` = {produk: {qty, pack, harga}} (angka atau string angka); `refs` = {produk: harga acuan} (null → harga tidak dinilai).
  */
 export const itemAnomalies = (items, refs, qtyMax = QTY_MAX) => {
   const out = [];
@@ -94,13 +75,15 @@ const fmtNum = (v) => Number(v).toLocaleString('id-ID');
 export const anomalyText = (list) =>
   list.map((a) => `${LABEL[a.key] || a.key} · ${FIELD_LABEL[a.field]} ${fmtNum(a.value)}: ${a.reason}`).join('\n');
 
-/** Harga acuan + Map(baris → daftar anomali) untuk semua baris yang punya isian janggal. */
+/**
+ * Map(baris → daftar anomali) untuk status ANOMALI di laporan. Hanya melihat isian Qty Ball/Ctn dan Pack/Rtg;
+ * harga tidak dinilai di laporan (peringatan harga hanya ada di form survei).
+ */
 export const anomalyIndex = (rows, qtyMax = QTY_MAX) => {
-  const refs = priceRefs(rows);
   const map = new Map();
   rows.forEach((r) => {
-    const list = itemAnomalies(r.items, refs, qtyMax);
+    const list = itemAnomalies(r.items, null, qtyMax);
     if (list.length) map.set(r, list);
   });
-  return { refs, map };
+  return { map };
 };

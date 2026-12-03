@@ -5,7 +5,6 @@ import { adminRef, adminRequest } from '../lib';
 import { AnomalyBadge, AnomalyToggle, ChannelBadge, DupBadge, Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, ResultThumb, Segmented } from '../components/ui';
 import { anomalyIndex, duplicatesOnly, idCounts, itemAnomalies, matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
 
-const fmtNum = (v) => Number(v).toLocaleString('id-ID');
 
 const PAGE_SIZE = 50;
 const STATUS_OPTIONS = ['VALID', 'DI LUAR RADIUS'];
@@ -71,7 +70,7 @@ export default function KelolaData({ results, search, qtyMax, onSettings, onChan
 
   const counts = useMemo(() => idCounts(results), [results]);
   const dupIds = useMemo(() => [...counts.values()].filter((n) => n > 1).length, [counts]);
-  const { refs, map: anomalies } = useMemo(() => anomalyIndex(results, qtyMax), [results, qtyMax]);
+  const { map: anomalies } = useMemo(() => anomalyIndex(results, qtyMax), [results, qtyMax]);
   const rows = useMemo(() => {
     const base = results.filter((r) => matchStatusFilter(r, status) && matchSearch(r, search) && (!anomOnly || anomalies.has(r)));
     return dupOnly ? duplicatesOnly(base, counts, sort) : sortByTime(base, sort);
@@ -208,7 +207,7 @@ export default function KelolaData({ results, search, qtyMax, onSettings, onChan
         </>
       )}
       {editing && (
-        <EditModal row={editing} refs={refs} qtyMax={qtyMax} onClose={() => setEditing(null)}
+        <EditModal row={editing} qtyMax={qtyMax} onClose={() => setEditing(null)}
           onSave={async (changes, alasan) => {
             if (await mutate('admin_update', { ref: adminRef(editing), changes, alasan }, 'Perubahan tersimpan')) setEditing(null);
           }} />
@@ -394,7 +393,7 @@ function Modal({ title, subtitle, onClose, children, footer }) {
   );
 }
 
-function EditModal({ row, refs, qtyMax, onClose, onSave }) {
+function EditModal({ row, qtyMax, onClose, onSave }) {
   const [form, setForm] = useState(() => ({
     surveyor: row.surveyor || '', alasanLokasi: row.alasanLokasi || '', promosi: row.promosi || '', catatan: row.catatan || '',
     statusLokasi: STATUS_OPTIONS.includes(row.statusLokasi) ? row.statusLokasi : '',
@@ -405,7 +404,7 @@ function EditModal({ row, refs, qtyMax, onClose, onSave }) {
   const changes = useMemo(() => diffChanges(row, form), [row, form]);
   const changed = Object.keys(changes).length > 0;
   // Anomali dihitung dari isian form saat ini → tanda merah hilang begitu angka dibetulkan.
-  const anom = useMemo(() => itemAnomalies(form.items, refs, qtyMax), [form.items, refs, qtyMax]);
+  const anom = useMemo(() => itemAnomalies(form.items, null, qtyMax), [form.items, qtyMax]);
   const anomOf = (key, f) => anom.find((a) => a.key === key && a.field === f);
   const setItem = (key, f, v) => setForm((s) => ({ ...s, items: { ...s.items, [key]: { ...s.items[key], [f]: digits(v) } } }));
   const save = async () => {
@@ -445,7 +444,7 @@ function EditModal({ row, refs, qtyMax, onClose, onSave }) {
         {anom.length > 0 && (
           <div className="mb-2 flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
             <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-            <span>{anom.length} isian janggal ditandai merah. Arahkan kursor ke kotaknya untuk melihat alasan dan harga acuan.</span>
+            <span>{anom.length} isian janggal ditandai merah. Arahkan kursor ke kotaknya untuk melihat alasannya.</span>
           </div>
         )}
         <div className="flex items-center gap-2 text-[10px] font-extrabold tracking-widest text-slate-400 uppercase mb-2">
@@ -461,11 +460,10 @@ function EditModal({ row, refs, qtyMax, onClose, onSave }) {
                 <div className={`${ITEM_GRID} w-[17rem]`}>
                   {['qty', 'pack', 'harga'].map((f) => {
                     const bad = anomOf(p.key, f);
-                    const ref = refs?.[p.key];
                     return (
                       <input key={f} inputMode="numeric" aria-label={`${p.label} ${f}`} placeholder={f === 'harga' ? 'Rp' : '0'}
                         aria-invalid={!!bad}
-                        title={bad ? `${bad.reason}${f === 'harga' && ref ? ` · acuan ±Rp ${fmtNum(ref)}` : ''}` : undefined}
+                        title={bad ? bad.reason : undefined}
                         value={f === 'harga' && it.harga ? Number(it.harga).toLocaleString('id-ID') : it[f]}
                         onChange={(e) => setItem(p.key, f, e.target.value)}
                         className={`w-full border rounded-lg px-2 py-1.5 text-sm text-right focus:outline-none focus:ring-2 ${
