@@ -33,3 +33,49 @@ export const idCounts = (rows) => {
 export const duplicatesOnly = (rows, counts, order) =>
   sortByTime(rows.filter((r) => counts.get(idKey(r)) > 1), order)
     .sort((a, b) => idKey(a).localeCompare(idKey(b)));
+
+// ---- Deteksi input anomali (mis. harga diketik di kolom Qty) ----
+/** Qty Ball/Ctn atau Pack/Rtg sebesar ini dianggap salah kolom (biasanya harga yang diketik di Qty). */
+export const QTY_MAX = 1000;
+/** Harga dianggap anomali bila > FACTOR× atau < 1/FACTOR dari harga acuan (median) produk itu. */
+export const PRICE_FACTOR = 5;
+const MIN_PRICE_SAMPLES = 20;
+
+/** Harga acuan per produk = median harga > 0 di semua hasil. Produk dengan sampel < 20 tidak punya acuan. */
+export const priceRefs = (rows) => {
+  const byKey = {};
+  rows.forEach((r) => Object.entries(r.items || {}).forEach(([k, it]) => {
+    const h = Number(it?.harga);
+    if (h > 0) (byKey[k] ??= []).push(h);
+  }));
+  const refs = {};
+  Object.entries(byKey).forEach(([k, a]) => {
+    if (a.length < MIN_PRICE_SAMPLES) return;
+    a.sort((x, y) => x - y);
+    const mid = a.length >> 1;
+    refs[k] = a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
+  });
+  return refs;
+};
+
+/**
+ * Daftar isian produk yang janggal: [{key, field: 'qty'|'pack'|'harga', value, reason}].
+ * `items` = {produk: {qty, pack, harga}} (angka atau string angka); `refs` = hasil priceRefs.
+ */
+export const itemAnomalies = (items, refs) => {
+  const out = [];
+  Object.entries(items || {}).forEach(([key, it]) => {
+    if (!it) return;
+    ['qty', 'pack'].forEach((field) => {
+      const v = Number(it[field]);
+      if (v >= QTY_MAX) out.push({ key, field, value: v, reason: 'Qty terlalu besar (kemungkinan harga diisi di kolom Qty)' });
+    });
+    const h = Number(it.harga);
+    const ref = refs?.[key];
+    if (h > 0 && ref) {
+      if (h > ref * PRICE_FACTOR) out.push({ key, field: 'harga', value: h, reason: 'Harga terlalu tinggi (kemungkinan total, bukan per Ball/Ctn)' });
+      else if (h < ref / PRICE_FACTOR) out.push({ key, field: 'harga', value: h, reason: 'Harga terlalu rendah (kemungkinan harga per Pack/Rtg atau Qty)' });
+    }
+  });
+  return out;
+};

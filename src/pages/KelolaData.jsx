@@ -1,9 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Copy, KeyRound, Pencil, RotateCcw, ShieldCheck, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Copy, KeyRound, Pencil, RotateCcw, ShieldCheck, Trash2, X } from 'lucide-react';
 import { PRODUCTS } from '../config';
 import { adminRef, adminRequest } from '../lib';
 import { ChannelBadge, DupBadge, Empty, ListBadge, LocationBadge, PageTitle, ResultDetailModal, ResultThumb, Segmented } from '../components/ui';
-import { duplicatesOnly, idCounts, matchSearch, SORT_OPTIONS, sortByTime } from './resultFilters';
+import { duplicatesOnly, idCounts, itemAnomalies, matchSearch, priceRefs, SORT_OPTIONS, sortByTime } from './resultFilters';
+
+const LABEL = Object.fromEntries(PRODUCTS.map((p) => [p.key, p.label]));
+const FIELD_LABEL = { qty: 'Qty Ball/Ctn', pack: 'Qty Pack/Rtg', harga: 'Harga' };
+const fmtNum = (v) => Number(v).toLocaleString('id-ID');
+/** Ringkasan anomali satu baris untuk tooltip. */
+export const anomalyText = (list) =>
+  list.map((a) => `${LABEL[a.key] || a.key} · ${FIELD_LABEL[a.field]} ${fmtNum(a.value)}: ${a.reason}`).join('\n');
 
 const PAGE_SIZE = 50;
 const STATUS_OPTIONS = ['VALID', 'DI LUAR RADIUS'];
@@ -60,6 +67,7 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
   const [sort, setSort] = useState('newest');
   const [status, setStatus] = useState('all');
   const [dupOnly, setDupOnly] = useState(false);
+  const [anomOnly, setAnomOnly] = useState(false);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
@@ -68,10 +76,19 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
 
   const counts = useMemo(() => idCounts(results), [results]);
   const dupIds = useMemo(() => [...counts.values()].filter((n) => n > 1).length, [counts]);
+  const refs = useMemo(() => priceRefs(results), [results]);
+  const anomalies = useMemo(() => {
+    const m = new Map();
+    results.forEach((r) => {
+      const list = itemAnomalies(r.items, refs);
+      if (list.length) m.set(r, list);
+    });
+    return m;
+  }, [results, refs]);
   const rows = useMemo(() => {
-    const base = results.filter((r) => matchStatusFilter(r, status) && matchSearch(r, search));
+    const base = results.filter((r) => matchStatusFilter(r, status) && matchSearch(r, search) && (!anomOnly || anomalies.has(r)));
     return dupOnly ? duplicatesOnly(base, counts, sort) : sortByTime(base, sort);
-  }, [results, status, search, sort, dupOnly, counts]);
+  }, [results, status, search, sort, dupOnly, anomOnly, anomalies, counts]);
 
   const lock = useCallback((msg) => {
     sessionKey = '';
@@ -108,7 +125,7 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
     <div className="w-full">
       <PageTitle icon={ShieldCheck} title="Kelola Data Survei"
         subtitle={view === 'aktif'
-          ? `Administrator · ${rows.length} data${dupIds ? ` · ${dupIds} ID pelanggan ganda` : ''}`
+          ? `Administrator · ${rows.length} data${dupIds ? ` · ${dupIds} ID pelanggan ganda` : ''}${anomalies.size ? ` · ${anomalies.size} data anomali` : ''}`
           : 'Administrator · data yang dihapus (Tab "Arsip Hapus")'}
         right={
           <div className="flex flex-wrap gap-2">
@@ -132,8 +149,14 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
                 dupOnly ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
               <Copy size={14} /> ID GANDA ({dupIds})
             </button>
+            <button onClick={() => resetPaging(setAnomOnly)(!anomOnly)} aria-pressed={anomOnly}
+              title={`Isian produk janggal: Qty ≥ 1.000, atau harga > 5× / < 1/5 harga acuan (median) produk itu`}
+              className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider px-3 py-2 rounded-xl border ${
+                anomOnly ? 'bg-rose-500 border-rose-500 text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
+              <AlertTriangle size={14} /> ANOMALI ({anomalies.size})
+            </button>
           </div>
-          {!rows.length ? <Empty text={dupOnly ? 'Tidak ada ID pelanggan ganda.' : undefined} /> : (
+          {!rows.length ? <Empty text={anomOnly ? 'Tidak ada data anomali.' : dupOnly ? 'Tidak ada ID pelanggan ganda.' : undefined} /> : (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
               <table className="w-full text-sm min-w-[1000px]">
                 <thead>
@@ -151,15 +174,22 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
                 <tbody className="divide-y divide-slate-100">
                   {rows.slice(0, limit).map((r, i) => {
                     const n = counts.get(String(r.idPelanggan ?? '').trim()) || 0;
+                    const anom = anomalies.get(r);
                     return (
                       <tr key={r.submissionId || `${r.row}|${r.idPelanggan}|${i}`} className="hover:bg-slate-50">
                         <td className="pl-5 pr-2 py-2"><ResultThumb row={r} onClick={() => setDetail(r)} /></td>
                         <td className="px-3 py-3">
                           <div className="font-bold text-slate-900 uppercase">{r.namaPelanggan}</div>
                           <div className="text-[11px] text-slate-400">{r.idPelanggan}</div>
-                          {(n > 1 || (r.listStatus && r.listStatus !== 'ok')) && (
+                          {(n > 1 || anom || (r.listStatus && r.listStatus !== 'ok')) && (
                             <div className="flex flex-wrap gap-1 mt-1">
                               {n > 1 && <DupBadge count={n} />}
+                              {anom && (
+                                <button onClick={() => setEditing(r)} title={anomalyText(anom)}
+                                  className="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 hover:bg-rose-200">
+                                  <AlertTriangle size={11} /> ANOMALI ×{anom.length}
+                                </button>
+                              )}
                               <ListBadge status={r.listStatus} />
                             </div>
                           )}
@@ -196,7 +226,7 @@ export default function KelolaData({ results, search, onChanged, showToast }) {
         </>
       )}
       {editing && (
-        <EditModal row={editing} onClose={() => setEditing(null)}
+        <EditModal row={editing} refs={refs} onClose={() => setEditing(null)}
           onSave={async (changes, alasan) => {
             if (await mutate('admin_update', { ref: adminRef(editing), changes, alasan }, 'Perubahan tersimpan')) setEditing(null);
           }} />
@@ -348,7 +378,7 @@ function Modal({ title, subtitle, onClose, children, footer }) {
   );
 }
 
-function EditModal({ row, onClose, onSave }) {
+function EditModal({ row, refs, onClose, onSave }) {
   const [form, setForm] = useState(() => ({
     surveyor: row.surveyor || '', alasanLokasi: row.alasanLokasi || '', promosi: row.promosi || '', catatan: row.catatan || '',
     statusLokasi: STATUS_OPTIONS.includes(row.statusLokasi) ? row.statusLokasi : '',
@@ -358,6 +388,9 @@ function EditModal({ row, onClose, onSave }) {
   const [busy, setBusy] = useState(false);
   const changes = useMemo(() => diffChanges(row, form), [row, form]);
   const changed = Object.keys(changes).length > 0;
+  // Anomali dihitung dari isian form saat ini → tanda merah hilang begitu angka dibetulkan.
+  const anom = useMemo(() => itemAnomalies(form.items, refs), [form.items, refs]);
+  const anomOf = (key, f) => anom.find((a) => a.key === key && a.field === f);
   const setItem = (key, f, v) => setForm((s) => ({ ...s, items: { ...s.items, [key]: { ...s.items[key], [f]: digits(v) } } }));
   const save = async () => {
     setBusy(true);
@@ -393,6 +426,12 @@ function EditModal({ row, onClose, onSave }) {
         </Field>
       ))}
       <div>
+        {anom.length > 0 && (
+          <div className="mb-2 flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+            <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+            <span>{anom.length} isian janggal ditandai merah. Arahkan kursor ke kotaknya untuk melihat alasan dan harga acuan.</span>
+          </div>
+        )}
         <div className="flex items-center gap-2 text-[10px] font-extrabold tracking-widest text-slate-400 uppercase mb-2">
           <span className="flex-1">Produk</span>
           <div className={`${ITEM_GRID} w-[17rem] text-center`}><span>Qty Ball/Ctn</span><span>Qty Pack/Rtg</span><span>Harga</span></div>
@@ -404,12 +443,19 @@ function EditModal({ row, onClose, onSave }) {
               <div key={p.key} className="flex items-center gap-2">
                 <span className="flex-1 text-sm text-slate-700 truncate">{p.label} <span className="text-[10px] text-slate-400">/{p.unit}</span></span>
                 <div className={`${ITEM_GRID} w-[17rem]`}>
-                  {['qty', 'pack', 'harga'].map((f) => (
-                    <input key={f} inputMode="numeric" aria-label={`${p.label} ${f}`} placeholder={f === 'harga' ? 'Rp' : '0'}
-                      value={f === 'harga' && it.harga ? Number(it.harga).toLocaleString('id-ID') : it[f]}
-                      onChange={(e) => setItem(p.key, f, e.target.value)}
-                      className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-sm text-right focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                  ))}
+                  {['qty', 'pack', 'harga'].map((f) => {
+                    const bad = anomOf(p.key, f);
+                    const ref = refs?.[p.key];
+                    return (
+                      <input key={f} inputMode="numeric" aria-label={`${p.label} ${f}`} placeholder={f === 'harga' ? 'Rp' : '0'}
+                        aria-invalid={!!bad}
+                        title={bad ? `${bad.reason}${f === 'harga' && ref ? ` · acuan ±Rp ${fmtNum(ref)}` : ''}` : undefined}
+                        value={f === 'harga' && it.harga ? Number(it.harga).toLocaleString('id-ID') : it[f]}
+                        onChange={(e) => setItem(p.key, f, e.target.value)}
+                        className={`w-full border rounded-lg px-2 py-1.5 text-sm text-right focus:outline-none focus:ring-2 ${
+                          bad ? 'border-rose-400 bg-rose-50 text-rose-700 font-bold focus:ring-rose-500' : 'border-slate-200 focus:ring-blue-500'}`} />
+                    );
+                  })}
                 </div>
               </div>
             );

@@ -75,3 +75,23 @@ describe('Kelola Data: diffChanges', () => {
     expect(adminRef({ submissionId: '', row: 9, idPelanggan: 'X', tglSurvei: 'T' })).toEqual({ row: 9, idPelanggan: 'X', tglSurvei: 'T' });
   });
 });
+
+import { itemAnomalies, priceRefs } from '../src/pages/resultFilters';
+
+describe('deteksi anomali isian produk', () => {
+  const rows = Array.from({ length: 25 }, (_, i) => ({ items: { A: { qty: 5, pack: 0, harga: 19000 + (i % 3) * 500 } } }));
+  it('priceRefs = median, butuh minimal 20 sampel', () => {
+    expect(priceRefs(rows).A).toBe(19500);
+    expect(priceRefs(rows.slice(0, 5)).A).toBeUndefined();
+  });
+  it('menandai qty mirip harga dan harga di luar 5× acuan', () => {
+    const refs = { A: 20000 };
+    expect(itemAnomalies({ A: { qty: 5, pack: '', harga: 20000 } }, refs)).toEqual([]);
+    const list = itemAnomalies({ A: { qty: '48000', pack: 1000, harga: 22800000 } }, refs);
+    expect(list.map((a) => a.field)).toEqual(['qty', 'pack', 'harga']);
+    expect(itemAnomalies({ A: { qty: 2, harga: 3000 } }, refs)[0].reason).toMatch(/rendah/);
+  });
+  it('tanpa acuan harga tidak dinilai', () => {
+    expect(itemAnomalies({ B: { qty: 1, harga: 99999999 } }, {})).toEqual([]);
+  });
+});
