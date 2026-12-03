@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Crosshair, List, Navigation, Plus } from 'lucide-react';
 import { formatDistance, getCurrentPosition, gmapsRoute, haversine, matchCustomer, matchStatus } from '../lib';
-import { KecamatanFilter, MiniMap, STATUS_META, SurveyStatsCard } from '../components/ui';
+import { DEFAULT_STATUS_FILTER, KecamatanFilter, MiniMap, STATUS_META, SurveyStatsCard } from '../components/ui';
 
 const PAGE_SIZE = 40;
 
 export default function ListValidasi({ customers, statusById, search, onSelect }) {
-  const [filter, setFilter] = useState('all'); // all | belum | selesai
+  const [filter, setFilter] = useState(DEFAULT_STATUS_FILTER); // all | belum | selesai
   const [kecamatan, setKecamatan] = useState('');
   const [myPos, setMyPos] = useState(null);
   const [locating, setLocating] = useState(false);

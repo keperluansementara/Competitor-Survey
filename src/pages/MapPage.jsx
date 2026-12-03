@@ -6,7 +6,7 @@ import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
 import { Crosshair, MapPin } from 'lucide-react';
 import { getCurrentPosition, gmapsRoute, matchCustomer, matchStatus } from '../lib';
-import { KecamatanFilter, STATUS_META, SurveyStatsCard } from '../components/ui';
+import { DEFAULT_STATUS_FILTER, KecamatanFilter, STATUS_META, SurveyStatsCard } from '../components/ui';
 
 const LAYERS = {
   peta: () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }),
@@ -20,7 +20,7 @@ const LAYERS = {
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 
 export default function MapPage({ customers, statusById, search, onSelect }) {
-  const [filter, setFilter] = useState('all'); // all | belum | selesai
+  const [filter, setFilter] = useState(DEFAULT_STATUS_FILTER); // all | belum | selesai
   const [kecamatan, setKecamatan] = useState('');
   const kecamatanList = useMemo(() => [...new Set(customers.map((c) => c.kecamatan))].sort(), [customers]);
   const inKecamatan = useMemo(() => (kecamatan ? customers.filter((c) => c.kecamatan === kecamatan) : customers), [customers, kecamatan]);

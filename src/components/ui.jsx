@@ -118,6 +118,8 @@ export function Segmented({ options, value, onChange }) {
 // KARTU RINGKASAN SURVEI (List Validasi & Map of Location)
 // ============================================================================
 export const STATUS_FILTERS = [['all', 'SEMUA'], ['belum', 'BELUM'], ['selesai', 'SELESAI']];
+/** Default List Validasi & Map: BELUM, agar tim fokus ke outlet yang belum disurvei. */
+export const DEFAULT_STATUS_FILTER = 'belum';
 
 export function SurveyStatsCard({ customers, statusById, filter, onFilter, className = '' }) {
   const total = customers.length;
