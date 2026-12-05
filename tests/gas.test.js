@@ -220,3 +220,23 @@ describe('pengaturan batas Qty anomali', () => {
     expect(gas.validateSettings_({})).not.toBe('');
   });
 });
+
+describe('sinkron batas ke Tab Pengaturan', () => {
+  it('menyimpan ke Script Properties lalu menulis B2 di Tab Pengaturan', () => {
+    const props = {};
+    const writes = [];
+    const sheet = { getRange: (r, c) => ({ setValue: (v) => writes.push([r, c, v]), setValues: () => ({ setFontWeight: () => {} }) }) };
+    const orig = { P: gas.PropertiesService, open: gas.openSpreadsheet_, log: gas.adminLogSheet_ };
+    gas.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) };
+    gas.openSpreadsheet_ = () => ({ getSheetByName: (n) => (n === 'Pengaturan' ? sheet : null) });
+    gas.adminLogSheet_ = () => ({ appendRow: () => {} });
+    try {
+      const res = gas.saveSettings_({ anomalyQtyMax: 5000 }, 'tes');
+      expect(res.status).toBe('success');
+      expect(props.ANOMALY_QTY_MAX).toBe('5000');
+      expect(writes).toContainEqual([2, 2, 5000]);
+    } finally {
+      gas.PropertiesService = orig.P; gas.openSpreadsheet_ = orig.open; gas.adminLogSheet_ = orig.log;
+    }
+  });
+});

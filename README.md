@@ -43,3 +43,11 @@ Akun dengan `superuser: true` di `PINS` (saat ini `admin-shp`) mendapat tab **Ke
 - Angka harga eceran di nama produk (mis. "Teh Rio 1000") ditampilkan sebagai label terpisah ("eceran Rp 1.000"), supaya tidak ikut diketik.
 - Peringatan muncul langsung bila jumlah ≥ 1.000 (kemungkinan harga diketik di kolom jumlah). Harga tidak diperiksa.
 - Sebelum kirim, muncul ringkasan "Periksa sebelum kirim". Bila ada angka tidak biasa, surveyor harus mencentang konfirmasi dulu.
+
+## Kolom penanda di Tab "Report Hasil Survei"
+
+Kolom-kolom berikut berisi rumus (ARRAYFORMULA di baris 1), sehingga otomatis terisi untuk baris baru. Jangan ketik apa pun di bawahnya.
+- **AQ "Keterangan List Survei"**: cocok/tidak dengan Tab "Data".
+- **AR "Keterangan ID Ganda"**: `ID ganda (Nx)` bila ID Pelanggan muncul lebih dari sekali. Sel ID Pelanggan (E) ikut diwarnai kuning.
+- **AS "Keterangan Anomali Qty"**: produk yang Qty Ball/Ctn atau Pack/Rtg-nya di atas batas, mis. `TEH RIO 1000 PERKARTON: Qty 19800`. Sel produknya ikut diwarnai merah muda.
+- Batas Qty dibaca dari **Tab "Pengaturan" sel B2**. Nilai ini ditulis otomatis oleh Code.gs setiap admin mengubah BATAS QTY di Kelola Data, jadi jangan diubah manual.

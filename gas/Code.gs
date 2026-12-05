@@ -229,6 +229,21 @@ var STATUS_LOKASI_VALUES = ['VALID', 'DI LUAR RADIUS'];
 var ANOMALY_QTY_PROP = 'ANOMALY_QTY_MAX';
 var ANOMALY_QTY_DEFAULT = 10000;
 var ANOMALY_QTY_LIMIT = 100000000;
+// Salinan batas di Tab "Pengaturan" (B2) — dipakai rumus kolom "Keterangan Anomali Qty" & warna penanda
+// di Tab "Report Hasil Survei". Sumber utama tetap Script Properties; tab ini disinkronkan saat admin menyimpan.
+var SETTINGS_SHEET = 'Pengaturan';
+
+function syncSettingsSheet_(qtyMax) {
+  var ss = openSpreadsheet_();
+  var sheet = ss.getSheetByName(SETTINGS_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(SETTINGS_SHEET);
+    sheet.getRange(1, 1, 1, 3).setValues([['Pengaturan', 'Nilai', 'Keterangan']]).setFontWeight('bold');
+    sheet.getRange(2, 1).setValue('Batas Qty Anomali');
+    sheet.getRange(2, 3).setValue('Qty Ball/Ctn atau Pack/Rtg DI ATAS angka ini ditandai anomali. Diubah otomatis dari aplikasi (Kelola Data > BATAS QTY); jangan diubah manual.');
+  }
+  sheet.getRange(2, 2).setValue(qtyMax);
+}
 
 function readSettings_() {
   var raw = PropertiesService.getScriptProperties().getProperty(ANOMALY_QTY_PROP);
@@ -251,6 +266,7 @@ function saveSettings_(s, alasan) {
   var before = readSettings_().anomalyQtyMax;
   var after = Number(s.anomalyQtyMax);
   PropertiesService.getScriptProperties().setProperty(ANOMALY_QTY_PROP, String(after));
+  syncSettingsSheet_(after);
   adminLogSheet_().appendRow([now_(), 'PENGATURAN', '-', '-', '-',
     text_('Batas Qty anomali: "' + before + '" → "' + after + '"'), text_(alasan)]);
   return jsonOut_({ status: 'success', message: 'Pengaturan tersimpan', settings: readSettings_() });
